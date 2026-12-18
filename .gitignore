@@ -1,0 +1,7 @@
+# 专业版片段和真实样品数据不进公开仓库
+pro/
+raw/
+out/
+*.tif
+*.tiff
+.DS_Store

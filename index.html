@@ -1,0 +1,1595 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEM 伪3D表面图 · MatMorph</title>
+<meta name="description" content="Free, open-source tool that turns SEM images into publication-ready pseudo-3D surface plots in the browser. Images are never uploaded. 免费开源的 SEM 伪 3D 表面图工具，图片只在浏览器里处理。">
+<style>
+  :root {
+    --bg: #f4f5f7; --panel: #ffffff; --ink: #1d2129; --muted: #6b7280;
+    --line: #dde1e7; --accent: #2563eb; --accent-ink: #ffffff; --roi: #ffd400; --soft: #eef3fd;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body.noimg #out, body.noimg #renderInfo { display: none; }
+  .emptyOut { display: none; }
+  body.noimg .emptyOut { display: block; padding: 40px 8px; text-align: center; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header { padding: 10px 20px; border-bottom: 1px solid var(--line); background: var(--panel);
+           display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .brand { font-weight: 700; font-size: 16px; letter-spacing: .01em; color: var(--ink); }
+  .brand b { color: var(--accent); }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  .badge { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--accent); }
+  .tagline { color: var(--muted); font-size: 12.5px; flex: 1 1 320px; }
+  .hdrLinks { display: flex; gap: 10px; align-items: center; margin-left: auto; font-size: 13px; }
+  main { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; padding: 16px; }
+  aside { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px;
+          align-self: start; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+  aside h2 { font-size: 13.5px; margin: 18px 0 8px; color: var(--ink); font-weight: 700; }
+  aside h2:first-child { margin-top: 0; }
+  aside details { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 10px; }
+  aside summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); }
+  aside summary:hover { color: var(--ink); }
+  .row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  .row label { flex: 0 0 92px; color: var(--ink); font-size: 13px; }
+  .row input[type=range] { flex: 1; min-width: 0; }
+  .row output { flex: 0 0 42px; text-align: right; font-variant-numeric: tabular-nums; font-size: 12.5px; color: var(--muted); }
+  .row input[type=number], .row input[type=text], .row select {
+    flex: 1; min-width: 0; padding: 4px 6px; border: 1px solid var(--line); border-radius: 5px; font: inherit; background: #fff; }
+  .roiGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0; }
+  .roiGrid label { display: block; font-size: 12px; color: var(--muted); }
+  .roiGrid input { width: 100%; padding: 4px 6px; border: 1px solid var(--line); border-radius: 5px; font: inherit; }
+  .chk { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 13px; }
+  button, .btnLike { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: #fff; cursor: pointer; color: var(--ink); display: inline-block; }
+  button:hover, .btnLike:hover { border-color: #b8c0cc; }
+  button.primary, .btnLike.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button.wide { width: 100%; padding: 9px; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  .btns.two > * { flex: 1; text-align: center; }
+  .note { font-size: 12px; color: var(--muted); margin: 4px 0; }
+  .views { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; align-items: start; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; min-width: 0; }
+  .card h3 { margin: 0 0 8px; font-size: 13.5px; display: flex; justify-content: space-between; gap: 8px; }
+  .card h3 small { color: var(--muted); font-weight: normal; }
+  #srcWrap { position: relative; }
+  #src { display: block; max-width: 100%; touch-action: none; cursor: crosshair; background: #222; }
+  #out { display: block; width: 100%; height: auto; }
+  #drop { border: 2px dashed #b8c0cc; border-radius: 8px; padding: 44px 16px; text-align: center; color: var(--muted); }
+  #drop.hover { border-color: var(--accent); color: var(--accent); }
+  #drop .big { font-size: 15px; color: var(--ink); margin-bottom: 10px; }
+  #drop .btns { justify-content: center; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin: 4px 0; }
+  .seg label { flex: 1; cursor: pointer; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg span { display: block; text-align: center; padding: 6px 4px; font-size: 13px; }
+  .seg input:checked + span { background: var(--accent); color: var(--accent-ink); }
+  .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .mainArea { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  #thumbs { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+  #thumbs:empty::before { content: attr(data-empty); color: var(--muted); font-size: 12.5px; }
+  .thumb { flex: 0 0 132px; border: 2px solid var(--line); border-radius: 6px; padding: 4px; background: #fff; cursor: pointer; position: relative; }
+  .thumb.cur { border-color: var(--accent); }
+  .thumb img { display: block; width: 100%; height: 84px; object-fit: cover; border-radius: 3px; background: #222; }
+  .thumb .nm { font-size: 11.5px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .thumb .meta { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+  .thumb .del { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; padding: 0; line-height: 18px; border-radius: 50%;
+                background: rgba(0,0,0,.55); color: #fff; border: none; font-size: 13px; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 8px 14px; font-weight: 600; color: var(--muted); }
+  .tabs button[aria-selected=true] { color: var(--accent); border-bottom-color: var(--accent); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 16px; }
+  textarea.methods { width: 100%; min-height: 160px; font-family: inherit; font-size: 13px; line-height: 1.6; padding: 8px; border: 1px solid var(--line); border-radius: 6px; resize: vertical; }
+  #composeOut { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); }
+  #out.rotatable { cursor: grab; touch-action: none; }
+  #out.rotating { cursor: grabbing; }
+  .file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .kv { font-size: 12.5px; color: var(--muted); word-break: break-all; margin-top: 4px; }
+  .upsell { background: linear-gradient(135deg, #f5f8ff, #ffffff); border-color: #cfdcf7; }
+  .upsell h3 { font-size: 14px; }
+  .upsell ul { margin: 6px 0 10px; padding-left: 20px; font-size: 13px; }
+  .upsell li { margin: 3px 0; }
+  footer { padding: 4px 20px 20px; color: var(--muted); font-size: 12px; text-align: center; }
+  footer a { color: var(--muted); text-decoration: underline; }
+/* PRO:css */
+  @media (max-width: 760px) {
+    main { grid-template-columns: 1fr; padding: 16px; }
+    aside { position: static; max-height: none; }
+    .views { grid-template-columns: 1fr; }
+    .tagline { display: none; }
+  }
+</style>
+</head>
+<body class="noimg">
+<header>
+  <span class="brand">Mat<b>Morph</b></span>
+  <h1 data-i18n="app.name">SEM 伪3D表面图</h1>
+  <span class="badge" id="edition"></span>
+  <span class="tagline" data-i18n="hdr.tagline"></span>
+  <span class="hdrLinks">
+    <a id="lnkRepo" target="_blank" rel="noopener">GitHub</a>
+    <a id="lnkSite" target="_blank" rel="noopener" data-i18n="hdr.more"></a>
+    <button id="langBtn" type="button"></button>
+  </span>
+</header>
+<main>
+  <aside>
+    <h2 data-i18n="s1.title"></h2>
+    <input class="file" type="file" id="file" multiple accept=".tif,.tiff,.png,.jpg,.jpeg,.bmp,image/*">
+    <div class="btns two">
+      <label class="btnLike primary" for="file" data-i18n="s1.choose"></label>
+      <button type="button" class="exampleBtn" data-i18n="s1.example"></button>
+    </div>
+    <p class="note" data-i18n="s1.note"></p>
+    <div class="kv" id="fileInfo"></div>
+    <div class="row"><label for="pix" data-i18n="s1.pix"></label><input type="number" id="pix" step="any" min="0" placeholder="nm/px"><span class="note">nm/px</span></div>
+    <div class="note" id="pixSrc"></div>
+    <div class="btns"><button id="calib" data-need-img disabled data-i18n="s1.calib"></button></div>
+    <label class="chk"><input type="checkbox" id="excludeBar" checked><span data-i18n="s1.bar"></span></label>
+
+    <h2 data-i18n="s2.title"></h2>
+    <p class="note" data-i18n="s2.note"></p>
+    <div class="roiGrid">
+      <div><label for="rx" data-i18n="s2.x"></label><input type="number" id="rx" step="1" min="0"></div>
+      <div><label for="ry" data-i18n="s2.y"></label><input type="number" id="ry" step="1" min="0"></div>
+      <div><label for="rs" data-i18n="s2.s"></label><input type="number" id="rs" step="1" min="16"></div>
+    </div>
+    <div class="note" id="roiInfo"></div>
+    <div class="btns"><button id="roiMax" data-need-img disabled data-i18n="s2.max"></button></div>
+    <label class="chk"><input type="checkbox" id="full"><span data-i18n="s2.full"></span></label>
+
+    <h2 data-i18n="s3.title"></h2>
+    <div class="seg" role="radiogroup">
+      <label><input type="radio" name="style" value="ij" checked><span data-i18n="s3.ij"></span></label>
+      <label><input type="radio" name="style" value="mpl"><span data-i18n="s3.mpl"></span></label>
+    </div>
+    <div class="row"><label for="letter" data-i18n="s3.letter"></label><input type="text" id="letter" value="" maxlength="4" data-i18n-ph="s3.letterPh"></div>
+    <label class="chk"><input type="checkbox" id="cbar" checked><span data-i18n="s3.cbar"></span></label>
+    <div class="row"><label for="scale" data-i18n="s3.res"></label>
+      <select id="scale">
+        <option value="1"></option>
+        <option value="2" selected></option>
+        <option value="3"></option>
+      </select></div>
+    <button class="primary wide" id="download" data-need-img disabled data-i18n="s3.png"></button>
+    <div class="btns"><button id="downloadTif" data-need-img disabled style="width:100%" data-i18n="s3.tif"></button></div>
+<!-- PRO:zip-button -->
+    <p class="note" id="status"></p>
+
+    <details id="advBox">
+      <summary data-i18n="adv.title"></summary>
+      <div class="row" id="azimRow" hidden><label for="azim" data-i18n="adv.azim"></label><input type="range" id="azim" min="-180" max="180" step="1" value="-62"><output for="azim"></output></div>
+      <div class="row"><label for="elev" data-i18n="adv.elev"></label><input type="range" id="elev" min="0" max="90" step="1" value="32"><output for="elev"></output></div>
+      <div class="row"><label for="zscale" data-i18n="adv.zscale"></label><input type="range" id="zscale" min="0.05" max="1" step="0.01" value="0.19"><output for="zscale"></output></div>
+      <div class="row"><label for="hi" data-i18n="adv.hi"></label><input type="range" id="hi" min="80" max="100" step="0.5" value="93"><output for="hi"></output></div>
+      <div class="row"><label for="lo" data-i18n="adv.lo"></label><input type="range" id="lo" min="0" max="20" step="0.5" value="1"><output for="lo"></output></div>
+      <div class="row"><label for="gamma">Gamma</label><input type="range" id="gamma" min="0.3" max="2" step="0.05" value="0.8"><output for="gamma"></output></div>
+      <div class="row"><label for="sigma" data-i18n="adv.sigma"></label><input type="range" id="sigma" min="0" max="5" step="0.1" value="1.4"><output for="sigma"></output></div>
+      <div class="row"><label for="ambient" data-i18n="adv.ambient"></label><input type="range" id="ambient" min="0" max="1" step="0.05" value="0.55"><output for="ambient"></output></div>
+      <div class="row"><label for="grid" data-i18n="adv.grid"></label><input type="range" id="grid" min="64" max="384" step="16" value="256"><output for="grid"></output></div>
+      <label class="chk"><input type="checkbox" id="margin" checked><span data-i18n="adv.margin"></span></label>
+      <p class="note" data-i18n="adv.note"></p>
+      <div class="btns"><button id="reset" data-i18n="adv.reset"></button></div>
+    </details>
+
+    <details>
+      <summary data-i18n="ps.title"></summary>
+      <p class="note" data-i18n="ps.note"></p>
+      <div class="row"><label for="preset" data-i18n="ps.preset"></label><select id="preset"></select></div>
+      <div class="btns">
+        <button id="presetApply" data-i18n="ps.apply"></button>
+        <button id="presetSave" data-i18n="ps.save"></button>
+        <button id="presetDel" data-i18n="ps.del"></button>
+      </div>
+      <div class="btns">
+        <button id="exportJson" data-i18n="ps.export"></button>
+        <button id="importJson" data-i18n="ps.import"></button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden>
+      </div>
+      <label class="chk"><input type="checkbox" id="presetRoi" checked><span data-i18n="ps.roi"></span></label>
+    </details>
+  </aside>
+
+  <section class="mainArea">
+  <div class="card">
+    <h3><span data-i18n="list.title"></span> <small id="listInfo"></small></h3>
+    <div id="thumbs"></div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="edit" aria-selected="true" data-i18n="tab.edit"></button>
+<!-- PRO:tab-button -->
+    <button role="tab" data-tab="compose" aria-selected="false" data-i18n="tab.compose"></button>
+    <button role="tab" data-tab="methods" aria-selected="false" data-i18n="tab.methods"></button>
+  </nav>
+  <div class="tabpane" id="tab-edit">
+  <section class="views">
+    <div class="card">
+      <h3><span data-i18n="v.src"></span> <small id="srcHint"></small></h3>
+      <div id="srcWrap">
+        <div id="drop">
+          <div class="big" data-i18n="drop.text"></div>
+          <div class="btns">
+            <label class="btnLike primary" for="file" data-i18n="s1.choose"></label>
+            <button type="button" class="exampleBtn" data-i18n="s1.example"></button>
+          </div>
+          <p class="note" data-i18n="drop.private"></p>
+        </div>
+        <canvas id="src" hidden></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <h3><span data-i18n="v.out"></span> <small id="renderInfo"></small></h3>
+      <canvas id="out" width="1200" height="780"></canvas>
+      <p class="note emptyOut" data-i18n="v.empty"></p>
+      <p class="note" data-i18n="v.zaxis"></p>
+    </div>
+  </section>
+  </div>
+<!-- PRO:tab-quant -->
+
+  <div class="tabpane" id="tab-compose" hidden>
+    <div class="card">
+      <h3><span data-i18n="c.title"></span> <small id="composeInfo"></small></h3>
+      <p class="note" data-i18n="c.note"></p>
+      <div class="grid2">
+        <div class="row"><label for="cCols" data-i18n="c.cols"></label><select id="cCols"><option value="0" data-i18n="c.auto"></option><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
+        <div class="row"><label for="cWidth" data-i18n="c.width"></label><select id="cWidth">
+          <option value="8.5" data-i18n="c.w85"></option><option value="14" data-i18n="c.w14"></option><option value="17.5" selected data-i18n="c.w175"></option><option value="custom" data-i18n="c.custom"></option></select></div>
+        <div class="row"><label for="cCustom" data-i18n="c.customW"></label><input type="number" id="cCustom" min="3" max="60" step="0.1" value="17.5"><span class="note">cm</span></div>
+        <div class="row"><label for="cDpi" data-i18n="c.dpi"></label><select id="cDpi"><option>300</option><option selected>600</option><option>1200</option></select></div>
+        <div class="row"><label for="cLetter" data-i18n="c.letter"></label><select id="cLetter">
+          <option value="a">a b c</option><option value="(a)">(a) (b) (c)</option><option value="A">A B C</option><option value="(A)">(A) (B) (C)</option><option value="" data-i18n="c.none"></option></select></div>
+        <div class="row"><label for="cGap" data-i18n="c.gap"></label><input type="number" id="cGap" min="0" max="10" step="0.5" value="2"><span class="note">mm</span></div>
+        <div class="row"><label for="cFont" data-i18n="c.font"></label><input type="range" id="cFont" min="0.6" max="2" step="0.05" value="1"><output for="cFont">1</output></div>
+      </div>
+      <div class="btns">
+        <button class="primary" id="cExportPng" disabled data-i18n="c.png"></button>
+        <button id="cExportTif" disabled data-i18n="c.tif"></button>
+      </div>
+      <canvas id="composeOut" width="10" height="10"></canvas>
+    </div>
+  </div>
+
+  <div class="tabpane" id="tab-methods" hidden>
+    <div class="card">
+      <h3><span data-i18n="m.title"></span> <small data-i18n="m.sub"></small></h3>
+      <div class="btns"><button id="mCopyZh" data-i18n="m.copyZh"></button><button id="mCopyEn" data-i18n="m.copyEn"></button><button id="mRegen" data-i18n="m.regen"></button></div>
+      <textarea class="methods" id="mZh"></textarea>
+      <textarea class="methods" id="mEn" style="margin-top:10px"></textarea>
+    </div>
+  </div>
+
+  <div class="card upsell" id="upsell">
+    <h3 data-i18n="up.title"></h3>
+    <p class="note" data-i18n="up.text"></p>
+    <ul>
+      <li id="upPro" data-i18n="up.l1"></li>
+      <li data-i18n="up.l2"></li>
+      <li data-i18n="up.l3"></li>
+    </ul>
+    <a class="btnLike primary" id="lnkUp" target="_blank" rel="noopener" data-i18n="up.btn"></a>
+  </div>
+  </section>
+</main>
+<footer id="foot"></footer>
+
+<script>
+"use strict";
+const EDITION = "free";
+const VERSION = "1.0.0";
+const TOOL_URL = "https://matmorph.com/tools/sem3d/";
+const REPO_URL = "https://github.com/matmorph/sem3d";
+const SITE_URL = "https://matmorph.com/";
+// 扩展点：专业版在构建时往这里登记自己的页签、方法描述段落和存档字段
+const TAB_REFRESH = {}, METHODS_HOOKS = [], SETTINGS_HOOKS = [];
+
+// ---------- 本地存储 ----------
+const LAST_KEY = "sem3d.last", PRESET_KEY = "sem3d.presets", LANG_KEY = "sem3d.lang";
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+};
+
+// ---------- 中英文界面 ----------
+const I18N = {
+  zh: {
+    "title": "SEM 伪3D表面图 · MatMorph",
+    "app.name": "SEM 伪3D表面图", "ed.free": "免费版", "ed.pro": "专业版",
+    "hdr.tagline": "三步做出论文级伪 3D 表面图。图片只在你的浏览器里处理，不会上传。",
+    "hdr.more": "定量分析 →",
+    "s1.title": "① 导入图片", "s1.choose": "选择图片…", "s1.example": "用示例图试试",
+    "s1.note": "支持 TIF、PNG、JPG，可多选，也可以直接拖进页面。Zeiss TIF 会自动读取像素尺寸。",
+    "s1.pix": "像素尺寸", "s1.calib": "在图上标定比例尺", "s1.bar": "自动排除底部信息栏",
+    "s2.title": "② 选择区域",
+    "s2.note": "在原图上拖动黄色方框，拖四角缩放，在框外拖动可重画。Ctrl+滚轮缩放，方向键微调（Shift ×10）。",
+    "s2.x": "左上角 x", "s2.y": "左上角 y", "s2.s": "边长 (px)", "s2.max": "居中最大正方形", "s2.full": "用整幅图（不裁正方形）",
+    "s3.title": "③ 风格与导出", "s3.ij": "示意图风格", "s3.mpl": "三维透视风格",
+    "s3.letter": "标号", "s3.letterPh": "如 a、b（可空）", "s3.cbar": "显示色标", "s3.res": "导出分辨率",
+    "s3.png": "下载 PNG", "s3.tif": "下载 TIFF",
+    "adv.title": "高级参数", "adv.azim": "水平旋转", "adv.elev": "俯视角", "adv.zscale": "起伏高度", "adv.hi": "白色平台",
+    "adv.lo": "暗部下限", "adv.sigma": "平滑", "adv.ambient": "环境光", "adv.grid": "网格精度",
+    "adv.margin": "四周留白边（示意图风格）",
+    "adv.note": "两种风格各记一套参数。白色平台越小，亮部饱和成白色越多。三维透视风格可以在预览图上拖动旋转。",
+    "adv.reset": "恢复默认参数",
+    "ps.title": "参数存档", "ps.note": "当前参数会自动记住，换图或下次打开都沿用。也可以存成命名方案，或导出成文件带到别的电脑。",
+    "ps.preset": "已存方案", "ps.apply": "应用", "ps.save": "存为方案…", "ps.del": "删除",
+    "ps.export": "导出参数文件", "ps.import": "导入参数文件", "ps.roi": "方案包含选区位置和大小",
+    "ps.empty": "（还没有存过）", "ps.ask": "给这套参数起个名字：", "ps.def": "方案1", "ps.overwrite": "已有「{n}」，要覆盖吗？",
+    "ps.saved": "已保存方案「{n}」", "ps.noStore": "浏览器不允许本地存储（可能是隐私模式），请用「导出参数文件」。",
+    "ps.applied": "已应用方案「{n}」", "ps.delAsk": "删除方案「{n}」？", "ps.deleted": "已删除方案「{n}」",
+    "ps.imported": "已导入 {n}", "ps.bad": "参数文件格式不对：{m}", "ps.fileName": "sem3d_参数.json",
+    "list.title": "图像列表", "list.empty": "还没有图片。可以一次选择或拖入多张。",
+    "list.info": "共 {n} 张，勾选 {k} 张用于组图；点击切换当前图", "thumb.use": "选用", "thumb.del": "移除",
+    "tab.edit": "单图", "tab.compose": "组图排版", "tab.methods": "方法描述",
+    "v.src": "原图与选区", "v.out": "效果预览", "v.empty": "导入图片后，这里实时显示效果图。",
+    "v.zaxis": "z 轴是灰度（二次电子信号强度），不是样品的真实高度。",
+    "drop.text": "把 SEM 图拖到这里", "drop.private": "图片只在本机浏览器里处理，不会上传到任何服务器。",
+    "c.title": "组图排版", "c.note": "把勾选的图按列表顺序排成一张图，使用当前风格和参数，每张图用各自的选区。",
+    "c.cols": "列数", "c.auto": "自动", "c.width": "版面宽度", "c.w85": "单栏 8.5 cm", "c.w14": "1.5 栏 14 cm",
+    "c.w175": "双栏 17.5 cm", "c.custom": "自定义", "c.customW": "自定义宽度", "c.dpi": "分辨率", "c.letter": "标号格式",
+    "c.none": "不加", "c.gap": "图间距", "c.font": "字号缩放", "c.png": "导出 PNG", "c.tif": "导出 TIFF",
+    "c.empty": "没有勾选的图像",
+    "c.info": "{n} 张，{c} 列 × {r} 行；导出 {W}×{H} px，{wcm}×{hcm} cm @ {dpi} dpi",
+    "c.busy": "生成组图中…", "c.saved": "组图已导出（{w}×{h}，{dpi} dpi）", "c.fileName": "组图",
+    "m.title": "方法描述", "m.sub": "按当前图像和参数自动生成，可修改后粘贴到论文",
+    "m.copyZh": "复制中文", "m.copyEn": "复制英文", "m.regen": "重新生成", "m.copied": "已复制到剪贴板",
+    "up.title": "需要定量数据写论文？",
+    "up.text": "伪 3D 图适合展示形貌。要拿到能写进论文的定量结果，可以用 MatMorph：",
+    "up.l1": "表面纹理：分形维数、粗糙度、灰度共生矩阵，附子区误差棒和样品对比图（专业版）",
+    "up.l2": "颗粒粒径分布、孔隙率、晶粒尺寸与取向、裂纹检测（在线分析）",
+    "up.l3": "按课题定制分析项目和批量处理",
+    "up.btn": "了解 MatMorph →",
+    "foot": "MatMorph SEM 3D v{v} · AGPL-3.0 开源 · <a href=\"{repo}\" target=\"_blank\" rel=\"noopener\">源代码</a> · 论文中引用：MatMorph SEM 3D (v{v}), {url}",
+    "st.reading": "读取 {name}…", "err.read": "无法读取 {name}：{msg}",
+    "err.notTiff": "不是 TIFF 文件", "err.bigTiff": "不支持的 TIFF（可能是 BigTIFF）",
+    "err.comp": "这个 TIFF 是压缩格式（compression={c}），请另存为 PNG 后导入，并手动填写像素尺寸。",
+    "err.bps": "不支持 {b} 位 TIFF", "err.planar": "不支持分平面存储的 TIFF",
+    "pix.initial": "未设置时坐标轴单位为 px。", "pix.meta": "已从 TIFF 元数据读取，可手动修改。",
+    "pix.prev": "这张图没有像素尺寸，沿用之前的数值；放大倍数不同请修改。",
+    "pix.none": "图片里没有像素尺寸，请填写或在图上标定；不填则坐标轴单位为 px。",
+    "pix.calib": "已按比例尺标定，可手动修改。", "pix.manual": "已手动设置。", "pix.unset": "未设置，坐标轴单位为 px。",
+    "pix.preset": "已按存档设置，可手动修改。",
+    "pix.example": "示例图由程序合成，不是真实样品；像素尺寸设为 20 nm/px。",
+    "roi.info": "当前区域 {w}×{h} px{u}", "src.bar": "信息栏（已排除）", "src.calib": "标定：在比例尺两端各点一下",
+    "calib.ask": "两点相距 {d} px。它对应的实际长度是多少 μm？（例如 2 或 0.2）",
+    "render.fast": "（拖动中，低精度）", "st.gen": "生成中…", "st.saved": "已导出 {name}（{w}×{h}，{dpi} dpi）",
+    "ex.name": "示例图_合成.png", "m.none": "还没有导入图像。",
+  },
+  en: {
+    "title": "SEM Pseudo-3D Surface · MatMorph",
+    "app.name": "SEM Pseudo-3D Surface", "ed.free": "Free", "ed.pro": "Pro",
+    "hdr.tagline": "Publication-ready pseudo-3D surface plots in three steps. Images are processed in your browser and never uploaded.",
+    "hdr.more": "Quantitative analysis →",
+    "s1.title": "① Import images", "s1.choose": "Open images…", "s1.example": "Try example",
+    "s1.note": "TIF, PNG or JPG. Select several, or drag them onto the page. The pixel size is read automatically from Zeiss TIFs.",
+    "s1.pix": "Pixel size", "s1.calib": "Calibrate from scale bar", "s1.bar": "Exclude the data bar automatically",
+    "s2.title": "② Select a region",
+    "s2.note": "Drag the yellow square on the image, drag a corner to resize, or drag outside it to draw a new one. Ctrl+wheel resizes; arrow keys nudge (Shift ×10).",
+    "s2.x": "Left x", "s2.y": "Top y", "s2.s": "Size (px)", "s2.max": "Largest centred square", "s2.full": "Use the whole image (no square crop)",
+    "s3.title": "③ Style and export", "s3.ij": "Classic style", "s3.mpl": "3D perspective",
+    "s3.letter": "Panel label", "s3.letterPh": "e.g. a, b (optional)", "s3.cbar": "Show colour bar", "s3.res": "Resolution",
+    "s3.png": "Download PNG", "s3.tif": "Download TIFF",
+    "adv.title": "Advanced settings", "adv.azim": "Azimuth", "adv.elev": "Elevation", "adv.zscale": "Relief height", "adv.hi": "White plateau",
+    "adv.lo": "Black point", "adv.sigma": "Smoothing", "adv.ambient": "Ambient light", "adv.grid": "Mesh density",
+    "adv.margin": "White margin (classic style)",
+    "adv.note": "Each style keeps its own settings. A lower white plateau turns more of the bright areas white. Drag the 3D perspective preview to rotate it.",
+    "adv.reset": "Restore defaults",
+    "ps.title": "Saved settings", "ps.note": "Your current settings are remembered when you switch images or come back later. You can also save named presets, or export them to a file for another computer.",
+    "ps.preset": "Presets", "ps.apply": "Apply", "ps.save": "Save as…", "ps.del": "Delete",
+    "ps.export": "Export file", "ps.import": "Import file", "ps.roi": "Include the region in presets",
+    "ps.empty": "(none yet)", "ps.ask": "Name for these settings:", "ps.def": "Preset 1", "ps.overwrite": "\"{n}\" already exists. Overwrite it?",
+    "ps.saved": "Saved preset \"{n}\"", "ps.noStore": "This browser blocks local storage (private mode?). Use Export file instead.",
+    "ps.applied": "Applied preset \"{n}\"", "ps.delAsk": "Delete preset \"{n}\"?", "ps.deleted": "Deleted preset \"{n}\"",
+    "ps.imported": "Imported {n}", "ps.bad": "Invalid settings file: {m}", "ps.fileName": "sem3d_settings.json",
+    "list.title": "Images", "list.empty": "No images yet. You can choose or drop several at once.",
+    "list.info": "{n} images, {k} ticked for the multi-panel figure; click one to edit it", "thumb.use": "Use", "thumb.del": "Remove",
+    "tab.edit": "Single image", "tab.compose": "Multi-panel figure", "tab.methods": "Methods text",
+    "v.src": "Image and region", "v.out": "Preview", "v.empty": "The plot appears here as soon as you import an image.",
+    "v.zaxis": "The z axis is gray level (secondary-electron signal), not the true height of the sample.",
+    "drop.text": "Drop SEM images here", "drop.private": "Images are processed in this browser and never uploaded to any server.",
+    "c.title": "Multi-panel figure", "c.note": "Arranges the ticked images in list order, using the current style and settings and each image's own region.",
+    "c.cols": "Columns", "c.auto": "Auto", "c.width": "Width", "c.w85": "Single column 8.5 cm", "c.w14": "1.5 columns 14 cm",
+    "c.w175": "Double column 17.5 cm", "c.custom": "Custom", "c.customW": "Custom width", "c.dpi": "Resolution", "c.letter": "Panel labels",
+    "c.none": "None", "c.gap": "Gap", "c.font": "Font scale", "c.png": "Export PNG", "c.tif": "Export TIFF",
+    "c.empty": "No images ticked",
+    "c.info": "{n} images, {c} × {r}; export {W}×{H} px, {wcm}×{hcm} cm at {dpi} dpi",
+    "c.busy": "Rendering figure…", "c.saved": "Figure saved ({w}×{h}, {dpi} dpi)", "c.fileName": "figure",
+    "m.title": "Methods text", "m.sub": "Generated from the current images and settings; edit it and paste it into your paper",
+    "m.copyZh": "Copy Chinese", "m.copyEn": "Copy English", "m.regen": "Regenerate", "m.copied": "Copied to clipboard",
+    "up.title": "Need numbers for your paper?",
+    "up.text": "Pseudo-3D plots show morphology. For quantitative results you can report, MatMorph offers:",
+    "up.l1": "Surface texture: fractal dimension, roughness and GLCM features, with sub-region error bars and comparison charts (Pro)",
+    "up.l2": "Particle size distribution, porosity, grain size and orientation, crack detection (online analysis)",
+    "up.l3": "Custom analyses and batch processing for your project",
+    "up.btn": "Learn about MatMorph →",
+    "foot": "MatMorph SEM 3D v{v} · open source under AGPL-3.0 · <a href=\"{repo}\" target=\"_blank\" rel=\"noopener\">Source code</a> · Cite as: MatMorph SEM 3D (v{v}), {url}",
+    "st.reading": "Reading {name}…", "err.read": "Could not read {name}: {msg}",
+    "err.notTiff": "Not a TIFF file", "err.bigTiff": "Unsupported TIFF (possibly BigTIFF)",
+    "err.comp": "This TIFF is compressed (compression={c}). Save it as PNG, import that, and enter the pixel size by hand.",
+    "err.bps": "{b}-bit TIFF is not supported", "err.planar": "Planar-configured TIFF is not supported",
+    "pix.initial": "Axes are in px until this is set.", "pix.meta": "Read from the TIFF metadata; you can edit it.",
+    "pix.prev": "This image has no pixel size, so the previous value is kept. Change it if the magnification differs.",
+    "pix.none": "This image has no pixel size. Enter it or calibrate from the scale bar; otherwise the axes are in px.",
+    "pix.calib": "Calibrated from the scale bar; you can edit it.", "pix.manual": "Set by hand.", "pix.unset": "Not set; the axes are in px.",
+    "pix.preset": "Set from saved settings; you can edit it.",
+    "pix.example": "The example is computer-generated, not a real sample. Pixel size is set to 20 nm/px.",
+    "roi.info": "Region {w}×{h} px{u}", "src.bar": "Data bar (excluded)", "src.calib": "Calibrate: click both ends of the scale bar",
+    "calib.ask": "The two points are {d} px apart. What length is that in μm? (e.g. 2 or 0.2)",
+    "render.fast": " (dragging, low detail)", "st.gen": "Rendering…", "st.saved": "Saved {name} ({w}×{h}, {dpi} dpi)",
+    "ex.name": "example_synthetic.png", "m.none": "No images loaded.",
+  },
+};
+let LANG = store.get(LANG_KEY) || ((navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en");
+if (!I18N[LANG]) LANG = "zh";
+function t(k, v = {}) {
+  const s = I18N[LANG][k] ?? I18N.zh[k] ?? k;
+  return s.replace(/\{(\w+)\}/g, (_, n) => v[n] ?? "");
+}
+
+// ---------- ImageJ Fire 查色表 (ij.plugin.LutLoader.fire)，32 个控制点插值到 256 级 ----------
+const FIRE = (() => {
+  const R = [0,0,1,25,49,73,98,122,146,162,173,184,195,207,217,229,240,252,255,255,255,255,255,255,255,255,255,255,255,255,255,255];
+  const G = [0,0,0,0,0,0,0,0,0,0,0,0,0,14,35,57,79,101,117,133,147,161,175,190,205,219,234,248,255,255,255,255];
+  const B = [0,61,96,130,165,192,220,227,210,181,151,122,93,64,35,5,0,0,0,0,0,0,0,0,0,0,0,35,98,160,223,255];
+  const out = [];
+  for (let i = 0; i < 256; i++) {
+    const t = i / 255 * 31, k = Math.min(30, Math.floor(t)), f = t - k;
+    out.push([R, G, B].map(c => (c[k] + (c[k + 1] - c[k]) * f) / 255));
+  }
+  return out;
+})();
+const TILE_BG = "#808080";
+const FONT = '"Times New Roman", "Liberation Serif", Times, serif';
+// 两种风格各一套默认值：ij = sem_surface3d_ij.py，mpl = sem_surface3d.py
+const STYLE_DEFAULTS = {
+  ij:  { azim: -62, elev: 32, zscale: 0.19, hi: 93, lo: 1, gamma: 0.8, sigma: 1.4, ambient: 0.55, grid: 256 },
+  mpl: { azim: -62, elev: 38, zscale: 0.45, hi: 99.5, lo: 1, gamma: 1, sigma: 1.5, ambient: 0.3, grid: 200 },
+};
+const PARAM_IDS = Object.keys(STYLE_DEFAULTS.ij);
+const styleParams = { ij: { ...STYLE_DEFAULTS.ij }, mpl: { ...STYLE_DEFAULTS.mpl } };
+let curStyle = "ij";
+const BG3D = "#7f7f7f";
+const THERMAL = (() => {   // sem_surface3d.py 里的 thermal 色带
+  const st = [[0, "#000000"], [0.15, "#2a0a6b"], [0.32, "#7a1fa2"], [0.48, "#d7307a"],
+              [0.62, "#f26b2a"], [0.78, "#fbb12b"], [0.90, "#fde96a"], [1, "#ffffff"]]
+    .map(([t, h]) => [t, [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255)]);
+  const out = [];
+  for (let i = 0; i < 256; i++) {
+    const t = i / 255; let k = 0;
+    while (k < st.length - 2 && t > st[k + 1][0]) k++;
+    const [t0, c0] = st[k], [t1, c1] = st[k + 1], f = (t - t0) / (t1 - t0);
+    out.push(c0.map((v, j) => v + (c1[j] - v) * f));
+  }
+  return out;
+})();
+
+
+// ---------- 状态 ----------
+// S 始终是"当前图"；所有图存在 S.items 里，切换时整体换入/换出
+const S = { gray: null, w: 0, h: 0, barH: 0, isInt: true, name: "", pixUm: null, mag: null, pixNote: "",
+            roi: { x: 0, y: 0, s: 0 }, imgCanvas: null, calib: null, items: [], cur: -1, seq: 0 };
+const ITEM_KEYS = ["gray", "w", "h", "barH", "isInt", "name", "pixUm", "mag", "pixNote", "imgCanvas"];
+const $ = id => document.getElementById(id);
+S.pixNote = { k: "pix.initial" };
+const pause = () => new Promise(r => setTimeout(r, 0));
+const setNeedImg = on => {
+  for (const el of document.querySelectorAll("[data-need-img]")) el.disabled = !on;
+  document.body.classList.toggle("noimg", !on);
+};
+
+// ---------- TIFF 解析（未压缩，8/16 位，灰度/调色板/RGB） ----------
+function parseTiff(buf) {
+  const dv = new DataView(buf);
+  const bo = dv.getUint16(0);
+  if (bo !== 0x4949 && bo !== 0x4d4d) throw new Error(t("err.notTiff"));
+  const le = bo === 0x4949;
+  const u16 = o => dv.getUint16(o, le), u32 = o => dv.getUint32(o, le);
+  if (u16(2) !== 42) throw new Error(t("err.bigTiff"));
+  const size = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8 };
+  const ifd = u32(4), n = u16(ifd), tags = {};
+  for (let i = 0; i < n; i++) {
+    const e = ifd + 2 + i * 12, type = u16(e + 2), cnt = u32(e + 4);
+    const bytes = (size[type] || 1) * cnt;
+    tags[u16(e)] = { type, cnt, off: bytes <= 4 ? e + 8 : u32(e + 8) };
+  }
+  const arr = tag => {
+    const t = tags[tag]; if (!t) return null;
+    const out = [];
+    for (let i = 0; i < t.cnt; i++) {
+      if (t.type === 3) out.push(u16(t.off + i * 2));
+      else if (t.type === 4) out.push(u32(t.off + i * 4));
+      else out.push(dv.getUint8(t.off + i));
+    }
+    return out;
+  };
+  const one = (tag, def) => { const a = arr(tag); return a ? a[0] : def; };
+  const str = tag => {
+    const t = tags[tag]; if (!t) return "";
+    let s = ""; for (let i = 0; i < t.cnt; i++) s += String.fromCharCode(dv.getUint8(t.off + i));
+    return s;
+  };
+  const w = one(256), h = one(257), bps = one(258, 1), comp = one(259, 1);
+  const photo = one(262, 1), spp = one(277, 1), planar = one(284, 1);
+  if (comp !== 1) throw new Error(t("err.comp", { c: comp }));
+  if (bps !== 8 && bps !== 16) throw new Error(t("err.bps", { b: bps }));
+  if (planar !== 1 && spp > 1) throw new Error(t("err.planar"));
+  const offs = arr(273), cnts = arr(279);
+  const total = w * h * spp * bps / 8;
+  const raw = new Uint8Array(total);
+  let p = 0;
+  for (let i = 0; i < offs.length && p < total; i++) {
+    const len = Math.min(cnts ? cnts[i] : total - p, total - p);
+    raw.set(new Uint8Array(buf, offs[i], len), p); p += len;
+  }
+  const px = bps === 8 ? (i => raw[i]) : (i => le ? raw[2 * i] | raw[2 * i + 1] << 8 : raw[2 * i] << 8 | raw[2 * i + 1]);
+  const maxv = bps === 8 ? 255 : 65535;
+  const gray = new Float32Array(w * h);
+  const cmap = photo === 3 ? arr(320) : null, nc = 1 << bps;
+  for (let i = 0; i < w * h; i++) {
+    let v;
+    if (photo === 3 && cmap) { const k = px(i); v = (cmap[k] + cmap[nc + k] + cmap[2 * nc + k]) / 3 / 257; }
+    else if (photo === 2 || spp >= 3) { const k = i * spp; v = (0.299 * px(k) + 0.587 * px(k + 1) + 0.114 * px(k + 2)) * 255 / maxv; }
+    else { v = px(i * spp) * 255 / maxv; if (photo === 0) v = 255 - v; }
+    gray[i] = v;
+  }
+  return { w, h, gray, meta: str(34118) };
+}
+
+// Zeiss SmartSEM 元数据 (tag 34118) 里的像素尺寸 -> μm/px
+function pixelSizeFromMeta(s) {
+  if (!s) return null;
+  const m = s.match(/Pixel\s*Size\s*=\s*([\d.eE+-]+)\s*(pm|nm|[µμu]m|mm)/i);
+  if (m) {
+    const unit = m[2].replace(/[µμ]/, "u").toLowerCase();
+    const f = { pm: 1e-6, nm: 1e-3, um: 1, mm: 1e3 }[unit];
+    const v = parseFloat(m[1]) * f;
+    if (v > 0) return v;
+  }
+  const lines = s.split(/\r?\n/);
+  if (lines.length > 3) {
+    const v = parseFloat(lines[3]);
+    if (v > 1e-12 && v < 1e-3) return v * 1e6;   // 第 4 行是以米为单位的像素尺寸
+  }
+  return null;
+}
+
+async function decodeRaster(file) {
+  const bmp = await createImageBitmap(file);
+  const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
+  const g = c.getContext("2d"); g.drawImage(bmp, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height).data;
+  const gray = new Float32Array(c.width * c.height);
+  for (let i = 0; i < gray.length; i++) gray[i] = 0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2];
+  return { w: c.width, h: c.height, gray, meta: "" };
+}
+
+// 放大倍数：SmartSEM 文本里的 "Mag = 10.00 K X"，或简化格式第 5 行的数值
+function magFromMeta(s) {
+  if (!s) return null;
+  const m = s.match(/Mag\s*=\s*([\d.]+)\s*(K?)\s*X/i);
+  if (m) return parseFloat(m[1]) * (m[2] ? 1000 : 1);
+  const lines = s.split(/\r?\n/), v = parseFloat(lines[4]);
+  return v > 1 && v < 1e7 ? v : null;
+}
+const fmtMag = m => m ? (m >= 1000 ? `${+(m / 1000).toPrecision(4)}k×` : `${+m.toPrecision(4)}×`) : "";
+
+async function loadFile(file) {
+  status(t("st.reading", { name: file.name }));
+  try {
+    const buf = await file.arrayBuffer();
+    const head = new Uint8Array(buf, 0, 4);
+    const isTiff = (head[0] === 0x49 && head[1] === 0x49) || (head[0] === 0x4d && head[1] === 0x4d);
+    const img = isTiff ? parseTiff(buf) : await decodeRaster(file);
+    setImage(img, file.name);
+    status("");
+  } catch (err) {
+    status("");
+    alert(t("err.read", { name: file.name, msg: err.message }));
+  }
+}
+async function loadFiles(files) {
+  for (const f of files) await loadFile(f);
+}
+
+// 像素尺寸的说明文字存成键，切换语言时能重新翻译
+function setPixNote(k) { S.pixNote = { k }; showPixNote(); }
+function showPixNote() { $("pixSrc").textContent = t(S.pixNote.k); }
+const fileInfoText = o => `${o.name}　${o.w}×${o.h}${o.mag ? "　" + fmtMag(o.mag) : ""}`;
+
+function stash() {
+  const it = S.items[S.cur];
+  if (!it) return;
+  for (const k of ITEM_KEYS) it[k] = S[k];
+  it.roi = { ...S.roi };
+}
+function activate(i) {
+  if (!S.items[i]) return;
+  stash();
+  S.cur = i;
+  const it = S.items[i];
+  for (const k of ITEM_KEYS) S[k] = it[k];
+  S.roi = { ...it.roi }; S.calib = null;
+  $("pix").value = S.pixUm ? +(S.pixUm * 1000).toPrecision(6) : "";
+  showPixNote();
+  $("fileInfo").textContent = fileInfoText(S);
+  syncRoiInputs(); fitSrc(); renderThumbs(); requestRender(false);
+}
+function removeItem(i) {
+  stash();
+  S.items.splice(i, 1);
+  if (!S.items.length) {
+    S.cur = -1; S.gray = null;
+    $("drop").hidden = false; $("src").hidden = true;
+    setNeedImg(false);
+    $("fileInfo").textContent = ""; renderThumbs(); refreshTabs();
+    return;
+  }
+  S.cur = -1;   // 被删的图不再回写
+  activate(Math.min(i, S.items.length - 1));
+  refreshTabs();
+}
+function renderThumbs() {
+  const box = $("thumbs");
+  box.innerHTML = "";
+  S.items.forEach((it, i) => {
+    const d = document.createElement("div");
+    d.className = "thumb" + (i === S.cur ? " cur" : "");
+    d.title = it.name;
+    d.innerHTML = `<img alt=""><div class="nm"></div><div class="meta"><span></span><label><input type="checkbox"> <b></b></label></div><button class="del">×</button>`;
+    d.querySelector("img").src = it.thumb;
+    d.querySelector(".nm").textContent = `${i + 1}. ${it.name}`;
+    d.querySelector(".meta span").textContent = fmtMag(it.mag) || `${it.w}×${it.h}`;
+    d.querySelector(".meta b").textContent = t("thumb.use");
+    d.querySelector(".meta b").style.fontWeight = "normal";
+    d.querySelector(".del").title = t("thumb.del");
+    const cb = d.querySelector("input");
+    cb.checked = it.sel;
+    cb.addEventListener("click", e => e.stopPropagation());
+    cb.addEventListener("change", () => { it.sel = cb.checked; renderThumbs(); refreshTabs(); });
+    d.querySelector(".del").addEventListener("click", e => { e.stopPropagation(); removeItem(i); });
+    d.addEventListener("click", () => { if (i !== S.cur) activate(i); });
+    box.appendChild(d);
+  });
+  const nSel = S.items.filter(it => it.sel).length;
+  $("listInfo").textContent = S.items.length ? t("list.info", { n: S.items.length, k: nSel }) : "";
+}
+const selectedItems = () => { stash(); return S.items.filter(it => it.sel); };
+
+// opts.pixUm / opts.note：示例图这类没有元数据、但已知像素尺寸的图
+function setImage(img, name, opts = {}) {
+  stash();
+  S.gray = img.gray; S.w = img.w; S.h = img.h; S.name = name;
+  S.isInt = true;
+  for (let i = 0; i < S.gray.length; i += 97) if (S.gray[i] !== Math.round(S.gray[i])) { S.isInt = false; break; }
+  S.mag = magFromMeta(img.meta);
+  const metaPix = opts.pixUm || pixelSizeFromMeta(img.meta);
+  const prevNm = parseFloat($("pix").value);
+  if (metaPix) {
+    S.pixUm = metaPix; $("pix").value = +(metaPix * 1000).toPrecision(6);
+    setPixNote(opts.note || "pix.meta");
+  } else if (prevNm > 0) {
+    S.pixUm = prevNm / 1000;
+    setPixNote("pix.prev");
+  } else {
+    S.pixUm = null;
+    setPixNote("pix.none");
+  }
+  $("fileInfo").textContent = fileInfoText(S);
+  // 缓存灰度图用于显示
+  const c = document.createElement("canvas"); c.width = S.w; c.height = S.h;
+  const g = c.getContext("2d"), id = g.createImageData(S.w, S.h);
+  for (let i = 0; i < S.gray.length; i++) {
+    const v = S.gray[i]; id.data[4 * i] = id.data[4 * i + 1] = id.data[4 * i + 2] = v; id.data[4 * i + 3] = 255;
+  }
+  g.putImageData(id, 0, 0); S.imgCanvas = c;
+  detectBar();
+  if (S.roi.s > 0) { clampRoi(); syncRoiInputs(); } else roiMax();   // 沿用上一张的选区
+  // 登记为新条目并设为当前图
+  const tc = document.createElement("canvas"), tw = 160, th = Math.round(160 * S.barH / S.w);
+  tc.width = tw; tc.height = th; tc.getContext("2d").drawImage(c, 0, 0, S.w, S.barH, 0, 0, tw, th);
+  S.items.push({ id: ++S.seq, sel: true, thumb: tc.toDataURL("image/jpeg", 0.8), res: null });
+  S.cur = S.items.length - 1; stash();
+  $("drop").hidden = true; $("src").hidden = false;
+  setNeedImg(true);
+  fitSrc(); renderThumbs(); refreshTabs();
+  requestRender(false);
+}
+
+// ---------- 示例图：程序合成的颗粒状表面（不是真实样品），离线也能用 ----------
+function makeExample() {
+  const w = 1024, h = 768;
+  let seed = 20261218;
+  const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x ^= x + Math.imul(x ^ (x >>> 7), 61 | x); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  const H = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)   // 缓慢起伏的基底
+    H[y * w + x] = 18 * Math.sin(x / 170 + 0.7) * Math.cos(y / 130) + 10 * Math.sin((x + y) / 90);
+  for (let n = 0; n < 900; n++) {   // 大小不一的颗粒，重叠处取较高者
+    const cx = rnd() * w, cy = rnd() * h, r = 6 * Math.pow(7, rnd()), ar = 0.65 + 0.7 * rnd(), ang = rnd() * Math.PI;
+    const hgt = r * (0.7 + 0.6 * rnd()), ca = Math.cos(ang), sa = Math.sin(ang), base = 8 * rnd();
+    const R = Math.ceil(r * Math.max(1, 1 / ar));
+    for (let y = Math.max(0, Math.floor(cy - R)); y < Math.min(h, cy + R); y++) {
+      for (let x = Math.max(0, Math.floor(cx - R)); x < Math.min(w, cx + R); x++) {
+        const dx = x - cx, dy = y - cy, u = (dx * ca + dy * sa) / r, v = (-dx * sa + dy * ca) / (r * ar), d2 = u * u + v * v;
+        if (d2 < 1) { const z = base + hgt * Math.sqrt(1 - d2), i = y * w + x; if (z > H[i]) H[i] = z; }
+      }
+    }
+  }
+  // 二次电子像的大致样子：斜坡和边缘更亮，高处略亮，加一点噪声
+  const gray = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    const gx = (H[y * w + Math.min(w - 1, x + 1)] - H[y * w + Math.max(0, x - 1)]) / 2;
+    const gy = (H[Math.min(h - 1, y + 1) * w + x] - H[Math.max(0, y - 1) * w + x]) / 2;
+    const cosn = 1 / Math.sqrt(1 + gx * gx + gy * gy);
+    const light = (-0.4 * gx - 0.6 * gy) * cosn;
+    const noise = (rnd() + rnd() + rnd() - 1.5) * 14;
+    gray[i] = Math.round(Math.max(0, Math.min(255, 55 + 120 * (1 - cosn) + 0.35 * H[i] + 30 * light + noise)));
+  }
+  return { w, h, gray, meta: "" };
+}
+function loadExample() { setImage(makeExample(), t("ex.name"), { pixUm: 0.02, note: "pix.example" }); }
+for (const b of document.querySelectorAll(".exampleBtn")) b.addEventListener("click", loadExample);
+
+// 底部信息栏：下半部分第一行 80% 以上像素 ≥250 的白行，连同上方黑分隔线一起排除
+function detectBar(o = S) {
+  o.barH = o.h;
+  if (!$("excludeBar").checked) return;
+  for (let y = Math.floor(o.h / 2); y < o.h; y++) {
+    let cnt = 0;
+    for (let x = 0; x < o.w; x++) if (o.gray[y * o.w + x] >= 250) cnt++;
+    if (cnt > 0.8 * o.w) { o.barH = Math.max(16, y - 2); return; }
+  }
+}
+const validH = () => S.barH;
+
+// ---------- 选区 ----------
+function clampRoi(o = S) {
+  const r = o.roi, vh = o.barH;
+  r.s = Math.round(Math.max(16, Math.min(r.s, o.w, vh)));
+  r.x = Math.round(Math.max(0, Math.min(r.x, o.w - r.s)));
+  r.y = Math.round(Math.max(0, Math.min(r.y, vh - r.s)));
+}
+function roiMax() {
+  const s = Math.min(S.w, validH());
+  S.roi = { x: (S.w - s) / 2, y: (validH() - s) / 2, s };
+  clampRoi(); syncRoiInputs();
+}
+function syncRoiInputs() {
+  $("rx").value = S.roi.x; $("ry").value = S.roi.y; $("rs").value = S.roi.s;
+  const r = currentRect();
+  const u = S.pixUm ? ` = ${fmtNum(r.w * S.pixUm)}×${fmtNum(r.h * S.pixUm)} μm` : "";
+  $("roiInfo").textContent = t("roi.info", { w: r.w, h: r.h, u });
+}
+function rectOf(o) {
+  return $("full").checked ? { x: 0, y: 0, w: o.w, h: o.barH } : { x: o.roi.x, y: o.roi.y, w: o.roi.s, h: o.roi.s };
+}
+const currentRect = () => rectOf(S);
+function fmtNum(v) { return +v.toPrecision(4) + ""; }
+
+// ---------- 原图画布与交互 ----------
+const src = $("src"), sctx = src.getContext("2d");
+let view = { k: 1, cssW: 0, cssH: 0, dpr: 1 };
+function fitSrc() {
+  if (!S.gray) return;
+  const wrapW = $("srcWrap").clientWidth;
+  const maxH = Math.max(240, window.innerHeight * 0.72);
+  const cssW = Math.min(wrapW, maxH * S.w / S.h), cssH = cssW * S.h / S.w;
+  const dpr = window.devicePixelRatio || 1;
+  src.style.width = cssW + "px"; src.style.height = cssH + "px";
+  src.width = Math.round(cssW * dpr); src.height = Math.round(cssH * dpr);
+  view = { k: src.width / S.w, cssW, cssH, dpr };
+  drawSrc();
+}
+function drawSrc() {
+  if (!S.gray) return;
+  const k = view.k, d = view.dpr, W = src.width, H = src.height;
+  sctx.imageSmoothingEnabled = true;
+  sctx.drawImage(S.imgCanvas, 0, 0, W, H);
+  const vh = validH() * k;
+  if (validH() < S.h) {
+    sctx.fillStyle = "rgba(220,38,38,0.28)"; sctx.fillRect(0, vh, W, H - vh);
+    sctx.fillStyle = "#fff"; sctx.font = `${12 * d}px sans-serif`; sctx.textBaseline = "bottom";
+    sctx.fillText(t("src.bar"), 6 * d, H - 4 * d);
+  }
+  const r = currentRect();
+  const x = r.x * k, y = r.y * k, w = r.w * k, h = r.h * k;
+  sctx.fillStyle = "rgba(0,0,0,0.5)";
+  sctx.beginPath(); sctx.rect(0, 0, W, vh); sctx.rect(x, y, w, h); sctx.fill("evenodd");
+  sctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--roi").trim() || "#ffd400";
+  sctx.lineWidth = 2 * d; sctx.strokeRect(x, y, w, h);
+  if (!$("full").checked) {
+    const hs = 9 * d; sctx.fillStyle = sctx.strokeStyle;
+    for (const [cx, cy] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) sctx.fillRect(cx - hs / 2, cy - hs / 2, hs, hs);
+  }
+  if (S.calib && S.calib.p1) {
+    const p1 = S.calib.p1, p2 = S.calib.p2 || S.calib.hover;
+    sctx.strokeStyle = "#22d3ee"; sctx.lineWidth = 2 * d;
+    sctx.beginPath(); sctx.arc(p1.x * k, p1.y * k, 4 * d, 0, 7); sctx.stroke();
+    if (p2) { sctx.beginPath(); sctx.moveTo(p1.x * k, p1.y * k); sctx.lineTo(p2.x * k, p2.y * k); sctx.stroke(); }
+  }
+  $("srcHint").textContent = S.calib ? t("src.calib") : "";
+}
+function toImg(e) {
+  const rect = src.getBoundingClientRect();
+  return { x: (e.clientX - rect.left) * S.w / rect.width, y: (e.clientY - rect.top) * S.h / rect.height };
+}
+let drag = null;
+src.addEventListener("pointerdown", e => {
+  if (!S.gray) return;
+  const p = toImg(e);
+  if (S.calib) { calibClick(p); return; }
+  if ($("full").checked) return;
+  src.setPointerCapture(e.pointerId);
+  const r = S.roi, tol = 12 * S.w / view.cssW;
+  const corners = [[r.x, r.y], [r.x + r.s, r.y], [r.x, r.y + r.s], [r.x + r.s, r.y + r.s]];
+  for (let i = 0; i < 4; i++) {
+    if (Math.abs(p.x - corners[i][0]) < tol && Math.abs(p.y - corners[i][1]) < tol) {
+      const o = corners[3 - i]; drag = { mode: "resize", ax: o[0], ay: o[1] }; return;
+    }
+  }
+  if (p.x > r.x && p.x < r.x + r.s && p.y > r.y && p.y < r.y + r.s) { drag = { mode: "move", dx: p.x - r.x, dy: p.y - r.y }; return; }
+  if (p.y < validH()) drag = { mode: "resize", ax: p.x, ay: p.y };
+});
+src.addEventListener("pointermove", e => {
+  if (!S.gray) return;
+  const p = toImg(e);
+  if (S.calib && S.calib.p1 && !S.calib.p2) { S.calib.hover = p; drawSrc(); return; }
+  if (!drag) { src.style.cursor = cursorAt(p); return; }
+  const r = S.roi;
+  if (drag.mode === "move") { r.x = p.x - drag.dx; r.y = p.y - drag.dy; }
+  else {
+    const ax = drag.ax, ay = drag.ay, right = p.x >= ax, down = p.y >= ay;
+    let s = Math.max(Math.abs(p.x - ax), Math.abs(p.y - ay));
+    s = Math.min(s, right ? S.w - ax : ax, down ? validH() - ay : ay);
+    r.s = Math.max(16, s); r.x = right ? ax : ax - r.s; r.y = down ? ay : ay - r.s;
+  }
+  clampRoi(); syncRoiInputs(); drawSrc(); requestRender(true);
+});
+const endDrag = () => { if (drag) { drag = null; requestRender(false); } };
+src.addEventListener("pointerup", endDrag);
+src.addEventListener("pointercancel", endDrag);
+function cursorAt(p) {
+  if (S.calib) return "crosshair";
+  if ($("full").checked) return "default";
+  const r = S.roi, tol = 12 * S.w / view.cssW;
+  const nearX = [r.x, r.x + r.s].map(v => Math.abs(p.x - v) < tol), nearY = [r.y, r.y + r.s].map(v => Math.abs(p.y - v) < tol);
+  if ((nearX[0] && nearY[0]) || (nearX[1] && nearY[1])) return "nwse-resize";
+  if ((nearX[1] && nearY[0]) || (nearX[0] && nearY[1])) return "nesw-resize";
+  if (p.x > r.x && p.x < r.x + r.s && p.y > r.y && p.y < r.y + r.s) return "move";
+  return "crosshair";
+}
+src.addEventListener("wheel", e => {
+  if (!S.gray || $("full").checked || !(e.ctrlKey || e.metaKey)) return;   // 普通滚轮留给页面滚动
+  e.preventDefault();
+  const r = S.roi, cx = r.x + r.s / 2, cy = r.y + r.s / 2;
+  r.s *= Math.pow(1.1, -Math.sign(e.deltaY));
+  r.s = Math.max(16, Math.min(r.s, S.w, validH()));
+  r.x = cx - r.s / 2; r.y = cy - r.s / 2;
+  clampRoi(); syncRoiInputs(); drawSrc(); requestRender(false);
+}, { passive: false });
+window.addEventListener("keydown", e => {
+  if (!S.gray || $("full").checked || S.calib) return;
+  if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+  const st = e.shiftKey ? 10 : 1, mv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key];
+  if (!mv) return;
+  e.preventDefault(); S.roi.x += mv[0]; S.roi.y += mv[1];
+  clampRoi(); syncRoiInputs(); drawSrc(); requestRender(false);
+});
+
+// 比例尺标定
+$("calib").addEventListener("click", () => { S.calib = {}; src.style.cursor = "crosshair"; drawSrc(); });
+function calibClick(p) {
+  if (!S.calib.p1) { S.calib.p1 = p; drawSrc(); return; }
+  S.calib.p2 = p; drawSrc();
+  const dist = Math.hypot(p.x - S.calib.p1.x, p.y - S.calib.p1.y);
+  setTimeout(() => {
+    const ans = dist > 2 ? prompt(t("calib.ask", { d: dist.toFixed(1) })) : null;
+    const um = parseFloat(ans);
+    if (um > 0) {
+      S.pixUm = um / dist; $("pix").value = +(S.pixUm * 1000).toPrecision(6);
+      setPixNote("pix.calib"); stash();
+      syncRoiInputs(); requestRender(false);
+    }
+    S.calib = null; drawSrc();
+  }, 30);
+}
+
+// ---------- 计算表面（与 sem_surface3d_ij.py 同一套流程） ----------
+function percentiles(a, ps, isInt) {
+  const n = a.length;
+  let sortedAt;
+  if (isInt) {
+    const hist = new Uint32Array(256);
+    for (let i = 0; i < n; i++) hist[a[i] | 0]++;
+    const cum = new Uint32Array(256); let c = 0;
+    for (let v = 0; v < 256; v++) { c += hist[v]; cum[v] = c; }
+    sortedAt = k => { let v = 0; while (cum[v] <= k) v++; return v; };
+  } else {
+    const s = Float32Array.from(a).sort(); sortedAt = k => s[k];
+  }
+  return ps.map(p => {
+    const idx = p / 100 * (n - 1), lo = Math.floor(idx), hi = Math.min(n - 1, lo + 1);
+    const a0 = sortedAt(lo), a1 = sortedAt(hi);
+    return a0 + (a1 - a0) * (idx - lo);
+  });
+}
+function gaussian(z, nx, ny, sigma) {
+  if (sigma <= 0) return;
+  const r = Math.floor(4 * sigma + 0.5), k = new Float32Array(2 * r + 1);
+  let sum = 0;
+  for (let i = -r; i <= r; i++) { k[i + r] = Math.exp(-0.5 * i * i / (sigma * sigma)); sum += k[i + r]; }
+  for (let i = 0; i < k.length; i++) k[i] /= sum;
+  const refl = (i, n) => { while (i < 0 || i >= n) i = i < 0 ? -i - 1 : 2 * n - i - 1; return i; };
+  const tmp = new Float32Array(z.length);
+  for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+    let s = 0; for (let t = -r; t <= r; t++) s += k[t + r] * z[y * nx + refl(x + t, nx)];
+    tmp[y * nx + x] = s;
+  }
+  for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+    let s = 0; for (let t = -r; t <= r; t++) s += k[t + r] * tmp[refl(y + t, ny) * nx + x];
+    z[y * nx + x] = s;
+  }
+}
+function computeSurface(o, rect, P) {
+  const { x: rx, y: ry, w: rw, h: rh } = rect;
+  const roi = new Float32Array(rw * rh);
+  for (let y = 0; y < rh; y++) roi.set(o.gray.subarray((ry + y) * o.w + rx, (ry + y) * o.w + rx + rw), y * rw);
+  const [p1, p2] = percentiles(roi, [P.lo, P.hi], o.isInt);
+  const den = Math.max(1e-6, p2 - p1);
+  for (let i = 0; i < roi.length; i++) {
+    let v = (roi[i] - p1) / den; v = v < 0 ? 0 : v > 1 ? 1 : v;
+    roi[i] = Math.pow(v, P.gamma) * 255;
+  }
+  const nx = P.grid, ny = Math.max(2, Math.round(rh * P.grid / rw));
+  const z = new Float32Array(nx * ny);
+  for (let j = 0; j < ny; j++) {
+    const sy = j * (rh - 1) / (ny - 1), y0 = Math.floor(sy), y1 = Math.min(rh - 1, y0 + 1), fy = sy - y0;
+    for (let i = 0; i < nx; i++) {
+      const sx = i * (rw - 1) / (nx - 1), x0 = Math.floor(sx), x1 = Math.min(rw - 1, x0 + 1), fx = sx - x0;
+      const a = roi[y0 * rw + x0], b = roi[y0 * rw + x1], c = roi[y1 * rw + x0], d = roi[y1 * rw + x1];
+      z[j * nx + i] = (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
+    }
+  }
+  gaussian(z, nx, ny, P.sigma);
+  for (let i = 0; i < z.length; i++) z[i] = z[i] < 0 ? 0 : z[i] > 255 ? 255 : z[i];
+  return { z, nx, ny, step: (o.pixUm || 1) * rw / nx, unit: o.pixUm ? "μm" : "px" };
+}
+
+/* PRO:analysis */
+
+function niceStep(span) {
+  for (const s of [0.1, 0.2, 0.25, 0.5, 1, 2, 4, 5, 10, 20, 50, 100]) if (span / s <= 6) return s;
+  return 200;
+}
+const fmtTick = v => String(+v.toFixed(6));
+
+// ---------- 绘制（版面数值与 Python 版一致：4×2.6 英寸，300 dpi 为 1 倍） ----------
+function drawFigure(canvas, surf, P, scale, size) {
+  const FW = size ? size[0] : Math.round(1200 * scale), FH = size ? size[1] : Math.round(780 * scale);
+  canvas.width = FW; canvas.height = FH;
+  const ctx = canvas.getContext("2d");
+  const pt = v => v * 300 * (FW / 1200) / 72 * (P.fontScale || 1);
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, FW, FH);
+  const gx = P.margin ? 0.03 : 0, gy = P.margin ? 0.035 : 0;
+  const tileL = gx * FW, tileT = gy * FH, tileW = (1 - 2 * gx) * FW, tileH = (1 - 2 * gy) * FH;
+  ctx.fillStyle = TILE_BG; ctx.fillRect(tileL, tileT, tileW, tileH);
+
+  const { z, nx, ny, step } = surf;
+  const W = (nx - 1) * step, D = (ny - 1) * step;
+  const e = P.elev * Math.PI / 180, se = Math.sin(e), ce = Math.cos(e);
+  const zs = P.zscale * W / 255;
+  const topFront = 255 * zs * ce, T = D * se + topFront;
+
+  const axW = tileW * (P.cbar ? 0.83 : 0.95), axH = tileH;
+  const k = Math.min(axW / (1.27 * W), axH / (1.24 * T));
+  const cxP = tileL + axW / 2, cyP = tileT + axH / 2, cxD = 0.495 * W, cyD = 0.5 * T;
+  const PX = x => cxP + (x - cxD) * k, PY = y => cyP - (y - cyD) * k;
+
+  // 屏幕坐标与光照
+  const sx = new Float32Array(nx), sy = new Float32Array(nx * ny), shade = new Float32Array(nx * ny);
+  for (let c = 0; c < nx; c++) sx[c] = PX(c * step);
+  const L = [-0.35, -0.55, 0.76], Ln = Math.hypot(...L);
+  for (let r = 0; r < ny; r++) {
+    const depth = (ny - 1 - r) * step;
+    for (let c = 0; c < nx; c++) {
+      const i = r * nx + c;
+      sy[i] = PY(depth * se + z[i] * zs * ce);
+      // np.gradient：内部中心差分，边缘单边差分
+      const gxv = c === 0 ? (z[i + 1] - z[i]) : c === nx - 1 ? (z[i] - z[i - 1]) : (z[i + 1] - z[i - 1]) / 2;
+      const gyv = r === 0 ? (z[i + nx] - z[i]) : r === ny - 1 ? (z[i] - z[i - nx]) : (z[i + nx] - z[i - nx]) / 2;
+      const dzdx = gxv * zs / step, dzdy = -gyv * zs / step;   // 行号增大 = 向前
+      const nlen = Math.hypot(dzdx, dzdy, 1);
+      const lam = (-dzdx * L[0] - dzdy * L[1] + L[2]) / (nlen * Ln);
+      shade[i] = P.ambient + (1 - P.ambient) * Math.max(0, Math.min(1, lam));
+    }
+  }
+  ctx.save();
+  ctx.beginPath(); ctx.rect(tileL, tileT, tileW, tileH); ctx.clip();
+  ctx.lineWidth = pt(0.15); ctx.lineJoin = "round";
+  for (let r = 0; r < ny - 1; r++) {          // 从后往前（画家算法）
+    for (let c = 0; c < nx - 1; c++) {
+      const i00 = r * nx + c, i01 = i00 + 1, i10 = i00 + nx, i11 = i10 + 1;
+      const zc = (z[i00] + z[i01] + z[i10] + z[i11]) / 4;
+      const sh = (shade[i00] + shade[i01] + shade[i10] + shade[i11]) / 4;
+      const col = FIRE[Math.min(255, zc | 0)];
+      const css = `rgb(${Math.min(255, col[0] * sh * 255) | 0},${Math.min(255, col[1] * sh * 255) | 0},${Math.min(255, col[2] * sh * 255) | 0})`;
+      ctx.beginPath();
+      ctx.moveTo(sx[c], sy[i00]); ctx.lineTo(sx[c + 1], sy[i01]);
+      ctx.lineTo(sx[c + 1], sy[i11]); ctx.lineTo(sx[c], sy[i10]); ctx.closePath();
+      ctx.fillStyle = css; ctx.strokeStyle = css; ctx.fill(); ctx.stroke();
+    }
+  }
+  ctx.restore();
+
+  // 白色线框
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = pt(0.6);
+  const line = pts => { ctx.beginPath(); pts.forEach(([x, y], j) => j ? ctx.lineTo(PX(x), PY(y)) : ctx.moveTo(PX(x), PY(y))); ctx.stroke(); };
+  line([[0, 0], [W, 0], [W, T], [0, T], [0, 0]]);
+  line([[0, topFront], [W, topFront]]);
+
+  // 刻度与文字
+  const unit = surf.unit, fs = 7, tk = 0.012 * W;
+  ctx.fillStyle = "#000"; ctx.font = `${pt(fs)}px ${FONT}`;
+  const text = (s, x, y, ha, va) => { ctx.textAlign = ha; ctx.textBaseline = va; ctx.fillText(s, PX(x), PY(y)); };
+  let st = niceStep(W), lastY = 0;
+  for (let i = 0; i * st <= W + 1e-9; i++) { const v = i * st; lastY = v; line([[v, 0], [v, -tk]]); text(fmtTick(v), v, -2 * tk, "center", "top"); }
+  // 单位放在最后一个刻度数字之后，避免重叠
+  const ux = Math.max(W * 1.02, lastY + (ctx.measureText(fmtTick(lastY)).width / 2 + pt(2)) / k);
+  text(`y/${unit}`, ux, -2 * tk, "left", "top");
+  st = niceStep(D);
+  let last = 0;
+  for (let i = 0; i * st <= D + 1e-9; i++) { const v = i * st; last = v; line([[W, v * se], [W + tk, v * se]]); text(fmtTick(v), W + 2 * tk, v * se, "left", "middle"); }
+  text(`x/${unit}`, W + 2 * tk, last * se + 0.09 * T, "left", "middle");
+  for (const v of [0, 100, 200]) { line([[0, v * zs * ce], [-tk, v * zs * ce]]); text(String(v), -2 * tk, v * zs * ce, "right", "middle"); }
+  text("z", -2 * tk, topFront + 0.02 * T, "right", "bottom");
+
+  if (P.letter) {
+    ctx.fillStyle = "#fff"; ctx.font = `${pt(fs * 2.1)}px ${FONT}`;
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText(P.letter, tileL + 0.012 * tileW, tileT + 0.03 * tileH);
+  }
+
+  if (P.cbar) {
+    const cbL = tileL + tileW * 0.905, cbW = tileW * 0.022, cbB = tileT + tileH * (1 - 0.22), cbH = tileH * 0.5, cbT = cbB - cbH;
+    for (let v = 0; v < 256; v++) {
+      const c = FIRE[v]; ctx.fillStyle = `rgb(${c[0] * 255 | 0},${c[1] * 255 | 0},${c[2] * 255 | 0})`;
+      ctx.fillRect(cbL, cbB - (v + 1) / 256 * cbH, cbW, cbH / 256 + 1);
+    }
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = pt(0.6); ctx.strokeRect(cbL, cbT, cbW, cbH);
+    ctx.strokeStyle = "#000"; ctx.fillStyle = "#000"; ctx.lineWidth = pt(0.4);
+    ctx.font = `${pt(fs * 0.75)}px ${FONT}`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    for (let v = 0; v <= 240; v += 20) {
+      const y = cbB - v / 255 * cbH;
+      ctx.beginPath(); ctx.moveTo(cbL + cbW, y); ctx.lineTo(cbL + cbW + pt(1.5), y); ctx.stroke();
+      ctx.fillText(String(v), cbL + cbW + pt(2.5), y);
+    }
+  }
+}
+
+// ---------- 三维透视风格（仿 sem_surface3d.py 的 matplotlib 3D 图，7.5×5.2 英寸，200 dpi 为 1 倍） ----------
+function draw3D(canvas, surf, P, scale, size) {
+  const FW = size ? size[0] : Math.round(1500 * scale), FH = size ? size[1] : Math.round(1040 * scale);
+  canvas.width = FW; canvas.height = FH;
+  const ctx = canvas.getContext("2d"), pt = v => v * 200 * (FW / 1500) / 72 * (P.fontScale || 1);
+  ctx.fillStyle = BG3D; ctx.fillRect(0, 0, FW, FH);
+  const { z, nx, ny, step } = surf;
+  const W = (nx - 1) * step, D = (ny - 1) * step, m = Math.max(W, D);
+  const bx = W / m, by = D / m, bz = P.zscale;
+  const a = P.azim * Math.PI / 180, e = P.elev * Math.PI / 180;
+  const E = [Math.cos(e) * Math.cos(a), Math.cos(e) * Math.sin(a), Math.sin(e)];   // 指向观察者
+  const R = [-Math.sin(a), Math.cos(a), 0];
+  const U = [-Math.sin(e) * Math.cos(a), -Math.sin(e) * Math.sin(a), Math.cos(e)];
+  const DIST = 4;   // 轻微透视
+  const proj = (X, Y, Z) => {
+    const d = X * E[0] + Y * E[1] + Z * E[2], f = DIST / (DIST - d);
+    return [(X * R[0] + Y * R[1]) * f, (X * U[0] + Y * U[1] + Z * U[2]) * f, d];
+  };
+  let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+  for (const X of [-bx / 2, bx / 2]) for (const Y of [-by / 2, by / 2]) for (const Z of [-bz / 2, bz / 2]) {
+    const [u, v] = proj(X, Y, Z); u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+  }
+  const regW = FW * (P.cbar ? 0.84 : 0.97);
+  const k = Math.min(regW * 0.72 / (u1 - u0), FH * 0.72 / (v1 - v0));
+  const cx = regW / 2 - (u0 + u1) / 2 * k, cy = FH / 2 + (v0 + v1) / 2 * k;
+  // 数据坐标: x 沿图像宽度 0..W，y 纵深 0..D（图像底边在前），z 灰度 0..255
+  const P3 = (x, y, zv) => {
+    const [u, v, d] = proj(x / W * bx - bx / 2, y / D * by - by / 2, zv / 255 * bz - bz / 2);
+    return [cx + u * k, cy - v * k, d];
+  };
+  const xBack = E[0] > 0 ? 0 : W, yBack = E[1] > 0 ? 0 : D, zFloor = E[2] >= 0 ? 0 : 255;
+  const xNear = xBack === 0 ? W : 0, yNear = yBack === 0 ? D : 0;
+  const seg = (p, q) => { ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); };
+  const xt = [], yt = [], zt = [0, 100, 200];
+  for (let i = 0, st = niceStep(W); i * st <= W + 1e-9; i++) xt.push(i * st);
+  for (let i = 0, st = niceStep(D); i * st <= D + 1e-9; i++) yt.push(i * st);
+
+  // 背面网格（面板颜色与背景相同，只画网格线）
+  ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = pt(0.8);
+  for (const v of xt) { seg(P3(v, 0, zFloor), P3(v, D, zFloor)); seg(P3(v, yBack, 0), P3(v, yBack, 255)); }
+  for (const v of yt) { seg(P3(0, v, zFloor), P3(W, v, zFloor)); seg(P3(xBack, v, 0), P3(xBack, v, 255)); }
+  for (const v of zt) { seg(P3(xBack, 0, v), P3(xBack, D, v)); seg(P3(0, yBack, v), P3(W, yBack, v)); }
+
+  // 曲面：顶点投影 + 光照（matplotlib 的 LightSource 默认方向，亮度映射到 [环境光, 1]）
+  const n = nx * ny, SX = new Float32Array(n), SY = new Float32Array(n), DD = new Float32Array(n);
+  for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) {
+    const i = r * nx + c, q = P3(c * step, (ny - 1 - r) * step, z[i]);
+    SX[i] = q[0]; SY[i] = q[1]; DD[i] = q[2];
+  }
+  const hx = bx / (nx - 1), hy = by / (ny - 1), zn = bz / 255;
+  const L = [-0.667, -0.667, 0.333], Ln = Math.hypot(...L);
+  const nq = (nx - 1) * (ny - 1), qs = new Float32Array(nq), qd = new Float32Array(nq);
+  let smin = 0, smax = 0;
+  for (let r = 0; r < ny - 1; r++) for (let c = 0; c < nx - 1; c++) {
+    const i = r * nx + c, q = r * (nx - 1) + c;
+    const dzdx = ((z[i + 1] + z[i + nx + 1]) - (z[i] + z[i + nx])) / 2 * zn / hx;
+    const dzdy = ((z[i] + z[i + 1]) - (z[i + nx] + z[i + nx + 1])) / 2 * zn / hy;   // 行号增大 = 向前
+    const s = (-dzdx * L[0] - dzdy * L[1] + L[2]) / (Math.hypot(dzdx, dzdy, 1) * Ln);
+    qs[q] = s; smin = Math.min(smin, s); smax = Math.max(smax, s);
+    qd[q] = (DD[i] + DD[i + 1] + DD[i + nx] + DD[i + nx + 1]) / 4;
+  }
+  const order = new Uint32Array(nq).map((_, i) => i).sort((p, q) => qd[p] - qd[q]);   // 远的先画
+  ctx.lineWidth = pt(0.15); ctx.lineJoin = "round";
+  for (const q of order) {
+    const r = (q / (nx - 1)) | 0, c = q % (nx - 1), i = r * nx + c;
+    const zc = (z[i] + z[i + 1] + z[i + nx] + z[i + nx + 1]) / 4;
+    const b = P.ambient + (1 - P.ambient) * (qs[q] - smin) / (smax - smin || 1);
+    const col = THERMAL[Math.min(255, zc | 0)];
+    const css = `rgb(${col[0] * b * 255 | 0},${col[1] * b * 255 | 0},${col[2] * b * 255 | 0})`;
+    ctx.beginPath();
+    ctx.moveTo(SX[i], SY[i]); ctx.lineTo(SX[i + 1], SY[i + 1]);
+    ctx.lineTo(SX[i + nx + 1], SY[i + nx + 1]); ctx.lineTo(SX[i + nx], SY[i + nx]); ctx.closePath();
+    ctx.fillStyle = css; ctx.strokeStyle = css; ctx.fill(); ctx.stroke();
+  }
+
+  // 坐标轴、刻度、标签（白色）
+  const unit = surf.unit, sans = "DejaVu Sans, Helvetica, Arial, sans-serif";
+  const ox = xNear === 0 ? -1 : 1, oy = yNear === 0 ? -1 : 1, oyb = yBack === 0 ? -1 : 1;
+  ctx.strokeStyle = "#000"; ctx.lineWidth = pt(0.8);
+  seg(P3(0, yNear, zFloor), P3(W, yNear, zFloor));
+  seg(P3(xNear, 0, zFloor), P3(xNear, D, zFloor));
+  seg(P3(xNear, yBack, 0), P3(xNear, yBack, 255));
+  const label = (s, p, size) => { ctx.font = `${pt(size)}px ${sans}`; ctx.fillText(s, p[0], p[1]); };
+  ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = pt(0.6);
+  for (const v of xt) {
+    seg(P3(v, yNear, zFloor), P3(v, yNear + oy * 0.02 * m, zFloor));
+    label(fmtTick(v), P3(v, yNear + oy * 0.09 * m, zFloor), 7);
+  }
+  label(`y/${unit}`, P3(W / 2, yNear + oy * 0.2 * m, zFloor), 10);
+  for (const v of yt) {
+    seg(P3(xNear, v, zFloor), P3(xNear + ox * 0.02 * m, v, zFloor));
+    label(fmtTick(v), P3(xNear + ox * 0.09 * m, v, zFloor), 7);
+  }
+  label(`x/${unit}`, P3(xNear + ox * 0.2 * m, D / 2, zFloor), 10);
+  for (const v of zt) {
+    seg(P3(xNear, yBack, v), P3(xNear + ox * 0.02 * m, yBack + oyb * 0.02 * m, v));
+    label(String(v), P3(xNear + ox * 0.07 * m, yBack + oyb * 0.07 * m, v), 7);
+  }
+  label("z", P3(xNear + ox * 0.15 * m, yBack + oyb * 0.15 * m, 128), 10);
+
+  if (P.letter) { ctx.textAlign = "left"; ctx.textBaseline = "top"; label(P.letter, [FW * 0.03, FH * 0.04], 16); }
+
+  if (P.cbar) {
+    const cbW = FW * 0.018, cbH = FH * 0.42, cbL = FW * 0.86, cbT = (FH - cbH) / 2, cbB = cbT + cbH;
+    for (let v = 0; v < 256; v++) {
+      const c = THERMAL[v]; ctx.fillStyle = `rgb(${c[0] * 255 | 0},${c[1] * 255 | 0},${c[2] * 255 | 0})`;
+      ctx.fillRect(cbL, cbB - (v + 1) / 256 * cbH, cbW, cbH / 256 + 1);
+    }
+    ctx.strokeStyle = "#000"; ctx.lineWidth = pt(0.8); ctx.strokeRect(cbL, cbT, cbW, cbH);
+    ctx.fillStyle = "#000"; ctx.font = `${pt(7)}px ${sans}`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    for (let v = 0; v <= 240; v += 20) {
+      const y = cbB - v / 255 * cbH;
+      ctx.beginPath(); ctx.moveTo(cbL + cbW, y); ctx.lineTo(cbL + cbW + pt(3.5), y); ctx.stroke();
+      ctx.fillText(String(v), cbL + cbW + pt(5), y);
+    }
+  }
+}
+const RENDER = { ij: { draw: (...a) => drawFigure(...a), base: [1200, 780, 300], tag: "ij" },
+                 mpl: { draw: (...a) => draw3D(...a), base: [1500, 1040, 200], tag: "3d" } };
+
+// ---------- 文件工具：PNG 写 dpi、无压缩 TIFF、只存储不压缩的 ZIP ----------
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return t;
+})();
+function crc32(bytes, crc = 0) {
+  crc = ~crc >>> 0;
+  for (let i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+  return ~crc >>> 0;
+}
+function saveBlob(blob, name) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+function outName(o, tag) {
+  const base = o.name.replace(/\.[^.]+$/, ""), r = rectOf(o);
+  return $("full").checked ? `${base}_full_${tag}.png` : `${base}_x${r.x}_y${r.y}_s${r.w}_${tag}.png`;
+}
+// 在 IHDR 之后插入 pHYs 块，Word/期刊系统就能读到正确的 dpi
+async function canvasPng(canvas, dpi) {
+  const blob = await new Promise(r => canvas.toBlob(r, "image/png"));
+  const src = new Uint8Array(await blob.arrayBuffer());
+  const ppm = Math.round(dpi / 0.0254), chunk = new Uint8Array(21), dv = new DataView(chunk.buffer);
+  dv.setUint32(0, 9); chunk.set([0x70, 0x48, 0x59, 0x73], 4);
+  dv.setUint32(8, ppm); dv.setUint32(12, ppm); chunk[16] = 1;
+  dv.setUint32(17, crc32(chunk.subarray(4, 17)));
+  const at = 8 + 25;   // 文件头 8 字节 + IHDR 块 25 字节
+  const out = new Uint8Array(src.length + 21);
+  out.set(src.subarray(0, at)); out.set(chunk, at); out.set(src.subarray(at), at + 21);
+  return new Blob([out], { type: "image/png" });
+}
+function canvasTiff(canvas, dpi) {
+  const w = canvas.width, h = canvas.height, px = canvas.getContext("2d").getImageData(0, 0, w, h).data;
+  const n = 12, ifdOff = 8, extra = ifdOff + 2 + n * 12 + 4, bpsOff = extra, xresOff = extra + 6, yresOff = extra + 14, dataOff = extra + 22;
+  const buf = new ArrayBuffer(dataOff + w * h * 3), dv = new DataView(buf), u8 = new Uint8Array(buf);
+  dv.setUint16(0, 0x4949, true); dv.setUint16(2, 42, true); dv.setUint32(4, ifdOff, true);
+  dv.setUint16(ifdOff, n, true);
+  const tags = [[256, 4, 1, w], [257, 4, 1, h], [258, 3, 3, bpsOff], [259, 3, 1, 1], [262, 3, 1, 2], [273, 4, 1, dataOff],
+                [277, 3, 1, 3], [278, 4, 1, h], [279, 4, 1, w * h * 3], [282, 5, 1, xresOff], [283, 5, 1, yresOff], [296, 3, 1, 2]];
+  tags.forEach(([tag, type, cnt, val], i) => {
+    const e = ifdOff + 2 + i * 12;
+    dv.setUint16(e, tag, true); dv.setUint16(e + 2, type, true); dv.setUint32(e + 4, cnt, true);
+    if (type === 3 && cnt === 1) dv.setUint16(e + 8, val, true); else dv.setUint32(e + 8, val, true);
+  });
+  dv.setUint32(ifdOff + 2 + n * 12, 0, true);
+  for (let i = 0; i < 3; i++) dv.setUint16(bpsOff + i * 2, 8, true);
+  for (const o of [xresOff, yresOff]) { dv.setUint32(o, dpi, true); dv.setUint32(o + 4, 1, true); }
+  for (let i = 0, j = dataOff; i < w * h; i++, j += 3) { u8[j] = px[4 * i]; u8[j + 1] = px[4 * i + 1]; u8[j + 2] = px[4 * i + 2]; }
+  return new Blob([buf], { type: "image/tiff" });
+}
+
+// ---------- 参数与渲染调度 ----------
+function params() {
+  const n = id => parseFloat($(id).value);
+  return { style: curStyle, azim: n("azim"), elev: n("elev"), zscale: n("zscale"), hi: n("hi"), lo: Math.min(n("lo"), n("hi") - 0.5), gamma: n("gamma"),
+           sigma: n("sigma"), ambient: n("ambient"), grid: n("grid") | 0,
+           letter: $("letter").value.trim(), cbar: $("cbar").checked, margin: $("margin").checked };
+}
+let pending = false, fast = false;
+function requestRender(isFast) {
+  fast = isFast;
+  remember();
+  if (pending || !S.gray) return;
+  pending = true;
+  requestAnimationFrame(() => {
+    pending = false;
+    const t0 = performance.now(), P = params();
+    if (fast) P.grid = Math.min(P.grid, 128);   // 拖动时先出低精度
+    const out = $("out");
+    const rd = RENDER[curStyle];
+    const prevScale = Math.min(2, Math.max(0.4, out.clientWidth * (window.devicePixelRatio || 1) / rd.base[0]));
+    rd.draw(out, computeSurface(S, currentRect(), P), P, prevScale);
+    $("renderInfo").textContent = `${(performance.now() - t0).toFixed(0)} ms${fast ? t("render.fast") : ""}`;
+  });
+}
+function status(s) { $("status").textContent = s; }
+
+function setParam(id, v) {
+  $(id).value = v; document.querySelector(`output[for=${id}]`).textContent = $(id).value;
+  styleParams[curStyle][id] = parseFloat($(id).value);
+}
+function setStyle(style) {
+  if (!STYLE_DEFAULTS[style]) style = "ij";
+  curStyle = style;
+  document.querySelector(`input[name=style][value=${style}]`).checked = true;
+  const vals = { ...styleParams[style] };
+  for (const id of PARAM_IDS) setParam(id, vals[id]);
+  $("azimRow").hidden = style !== "mpl";
+  $("out").classList.toggle("rotatable", style === "mpl");
+  const [bw, bh, dpi] = RENDER[style].base;
+  for (const op of $("scale").options) { const f = +op.value; op.textContent = `${bw * f}×${bh * f}（${dpi * f} dpi）`; }
+}
+for (const r of document.querySelectorAll("input[name=style]")) r.addEventListener("change", () => { setStyle(r.value); requestRender(false); });
+for (const id of PARAM_IDS) {
+  const el = $(id), o = document.querySelector(`output[for=${id}]`);
+  const show = () => { o.textContent = el.value; styleParams[curStyle][id] = parseFloat(el.value); };
+  show();
+  el.addEventListener("input", () => { show(); requestRender(true); });
+  el.addEventListener("change", () => requestRender(false));
+}
+$("reset").addEventListener("click", () => {
+  for (const [id, v] of Object.entries(STYLE_DEFAULTS[curStyle])) setParam(id, v);
+  requestRender(false);
+});
+for (const id of ["letter", "cbar", "margin"]) $(id).addEventListener("input", () => requestRender(false));
+$("full").addEventListener("change", () => { syncRoiInputs(); drawSrc(); requestRender(false); });
+$("excludeBar").addEventListener("change", () => {
+  if (!S.gray) return;
+  stash();
+  for (const it of S.items) { detectBar(it); clampRoi(it); it.res = null; }
+  S.barH = S.items[S.cur].barH; S.roi = { ...S.items[S.cur].roi };
+  syncRoiInputs(); drawSrc(); requestRender(false); refreshTabs();
+});
+for (const id of ["rx", "ry", "rs"]) $(id).addEventListener("change", () => {
+  if (!S.gray) return;
+  S.roi = { x: +$("rx").value, y: +$("ry").value, s: +$("rs").value };
+  clampRoi(); syncRoiInputs(); drawSrc(); requestRender(false);
+});
+$("roiMax").addEventListener("click", () => { roiMax(); drawSrc(); requestRender(false); });
+$("pix").addEventListener("change", () => {
+  const v = parseFloat($("pix").value);
+  S.pixUm = v > 0 ? v / 1000 : null;
+  setPixNote(S.pixUm ? "pix.manual" : "pix.unset");
+  stash(); syncRoiInputs(); requestRender(false); refreshTabs();
+});
+$("file").addEventListener("change", async e => { await loadFiles([...e.target.files]); e.target.value = ""; });
+async function exportSingle(kind) {
+  if (!S.gray) return;
+  status(t("st.gen")); await pause();
+  const P = params(), c = document.createElement("canvas");
+  const rd = RENDER[curStyle], sc = parseFloat($("scale").value), dpi = rd.base[2] * sc;
+  rd.draw(c, computeSurface(S, currentRect(), P), P, sc);
+  let name = outName(S, rd.tag);
+  if (kind === "tif") { name = name.replace(/\.png$/, ".tif"); saveBlob(canvasTiff(c, dpi), name); }
+  else saveBlob(await canvasPng(c, dpi), name);
+  status(t("st.saved", { name, w: c.width, h: c.height, dpi }));
+}
+$("download").addEventListener("click", () => exportSingle("png"));
+$("downloadTif").addEventListener("click", () => exportSingle("tif"));
+// 三维透视风格：在预览图上拖动旋转
+let rot = null;
+$("out").addEventListener("pointerdown", e => {
+  if (curStyle !== "mpl" || !S.gray) return;
+  rot = { x: e.clientX, y: e.clientY, az: +$("azim").value, el: +$("elev").value };
+  $("out").setPointerCapture(e.pointerId); $("out").classList.add("rotating");
+});
+$("out").addEventListener("pointermove", e => {
+  if (!rot) return;
+  const w = $("out").clientWidth;
+  let az = rot.az - (e.clientX - rot.x) / w * 180;
+  az = ((az + 540) % 360) - 180;
+  const el = Math.max(0, Math.min(90, rot.el + (e.clientY - rot.y) / w * 180));
+  setParam("azim", Math.round(az)); setParam("elev", Math.round(el));
+  requestRender(true);
+});
+const endRot = () => { if (rot) { rot = null; $("out").classList.remove("rotating"); requestRender(false); } };
+$("out").addEventListener("pointerup", endRot);
+$("out").addEventListener("pointercancel", endRot);
+// 拖放导入
+for (const t of [$("srcWrap"), document.body]) {
+  t.addEventListener("dragover", e => { e.preventDefault(); $("drop").classList.add("hover"); });
+  t.addEventListener("dragleave", () => $("drop").classList.remove("hover"));
+  t.addEventListener("drop", e => { e.preventDefault(); $("drop").classList.remove("hover"); if (e.dataTransfer.files.length) loadFiles([...e.dataTransfer.files]); });
+}
+window.addEventListener("resize", () => { fitSrc(); requestRender(false); });
+// ---------- 页签 ----------
+let curTab = "edit";
+for (const b of document.querySelectorAll(".tabs button")) b.addEventListener("click", () => showTab(b.dataset.tab));
+function showTab(tab) {
+  curTab = tab;
+  for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-selected", String(b.dataset.tab === tab));
+  for (const pane of document.querySelectorAll(".tabpane")) pane.hidden = pane.id !== "tab-" + tab;
+  if (tab === "edit") { fitSrc(); requestRender(false); }
+  refreshTabs();
+}
+// 只刷新当前可见的页签，避免拖选区时做无用功
+function refreshTabs() {
+  remember();
+  const f = TAB_REFRESH[curTab];
+  if (f) f();
+}
+
+// ---------- 拼图页 ----------
+function letterFor(k, fmt) {
+  if (!fmt) return "";
+  const ch = String.fromCharCode((fmt.includes("A") ? 65 : 97) + k);
+  return fmt.startsWith("(") ? `(${ch})` : ch;
+}
+function composeLayout(n, dpi) {
+  const wsel = $("cWidth").value, widthCm = wsel === "custom" ? Math.max(3, +$("cCustom").value || 17.5) : +wsel;
+  const auto = n <= 3 ? n : n === 4 ? 2 : 3;
+  const cols = Math.max(1, Math.min(n, +$("cCols").value || auto)), rows = Math.ceil(n / cols);
+  const base = RENDER[curStyle].base;
+  const W = Math.round(widthCm / 2.54 * dpi), gap = Math.round((+$("cGap").value || 0) / 25.4 * dpi);
+  const tileW = Math.floor((W - gap * (cols - 1)) / cols), tileH = Math.round(tileW * base[1] / base[0]);
+  return { widthCm, cols, rows, W, H: rows * tileH + gap * (rows - 1), gap, tileW, tileH };
+}
+async function renderCompose(canvas, dpi) {
+  const items = selectedItems();
+  if (!items.length) return null;
+  const L = composeLayout(items.length, dpi), rd = RENDER[curStyle];
+  canvas.width = L.W; canvas.height = L.H;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, L.W, L.H);
+  // 让刻度字在纸面上接近 7 pt，再乘用户的字号缩放
+  const physical = (curStyle === "mpl" ? 7.5 : 4) * dpi / L.tileW;
+  const P = { ...params(), margin: false, fontScale: Math.max(1, Math.min(1.8, physical)) * (+$("cFont").value || 1) };
+  const tile = document.createElement("canvas");
+  for (let k = 0; k < items.length; k++) {
+    const it = items[k], r = Math.floor(k / L.cols), c = k % L.cols;
+    rd.draw(tile, computeSurface(it, rectOf(it), P), { ...P, letter: letterFor(k, $("cLetter").value) }, 1, [L.tileW, L.tileH]);
+    ctx.drawImage(tile, c * (L.tileW + L.gap), r * (L.tileH + L.gap));
+    await pause();
+  }
+  return L;
+}
+let composeTimer = 0, composeBusy = false;
+function scheduleCompose() {
+  clearTimeout(composeTimer);
+  composeTimer = setTimeout(async () => {
+    if (composeBusy) { scheduleCompose(); return; }
+    composeBusy = true;
+    const items = selectedItems(), dpi = +$("cDpi").value;
+    $("cExportPng").disabled = $("cExportTif").disabled = !items.length;
+    if (!items.length) { $("composeInfo").textContent = t("c.empty"); composeBusy = false; return; }
+    const L = await renderCompose($("composeOut"), 110);   // 预览用低分辨率
+    const full = composeLayout(items.length, dpi);
+    $("composeInfo").textContent = t("c.info", { n: items.length, c: L.cols, r: L.rows, W: full.W, H: full.H, wcm: full.widthCm, hcm: (full.H / dpi * 2.54).toFixed(1), dpi });
+    composeBusy = false;
+  }, 150);
+}
+for (const id of ["cCols", "cWidth", "cCustom", "cDpi", "cLetter", "cGap", "cFont"]) $(id).addEventListener("input", () => {
+  if (id === "cFont") document.querySelector("output[for=cFont]").textContent = $("cFont").value;
+  remember(); scheduleCompose();
+});
+async function composeExport(kind) {
+  const dpi = +$("cDpi").value, c = document.createElement("canvas");
+  status(t("c.busy"));
+  await renderCompose(c, dpi);
+  const tag = RENDER[curStyle].tag;
+  if (kind === "tif") saveBlob(canvasTiff(c, dpi), `${t("c.fileName")}_${tag}.tif`);
+  else saveBlob(await canvasPng(c, dpi), `${t("c.fileName")}_${tag}.png`);
+  status(t("c.saved", { w: c.width, h: c.height, dpi }));
+}
+$("cExportPng").addEventListener("click", () => composeExport("png"));
+$("cExportTif").addEventListener("click", () => composeExport("tif"));
+
+TAB_REFRESH.compose = scheduleCompose;
+
+// ---------- 方法描述 ----------
+function rangeText(vals, f) {
+  const u = [...new Set(vals.map(f))];
+  return u.length === 1 ? u[0] : `${u[0]}–${u[u.length - 1]}`;
+}
+function methodsText(lang) {
+  const items = selectedItems().length ? selectedItems() : (stash(), S.items);
+  const n = items.length, P = params(), full = $("full").checked, en = lang === "en";
+  if (!n) return I18N[lang]["m.none"];
+  const rects = items.map(rectOf);
+  const pxs = items.filter(it => it.pixUm).map(it => it.pixUm * 1000).sort((a, b) => a - b);
+  const pixT = pxs.length ? rangeText(pxs, v => fmtNum(v)) : null;
+  const sideT = rangeText(rects.map(r => r.w).sort((a, b) => a - b), v => String(v));
+  const umT = items.every(it => it.pixUm) ? rangeText(items.map((it, i) => rects[i].w * it.pixUm).sort((a, b) => a - b), v => fmtNum(v)) : null;
+  const mpl = curStyle === "mpl", cite = `MatMorph SEM 3D (v${VERSION}, ${TOOL_URL})`;
+  const paras = [];
+  if (!en) {
+    const roi = full ? `去除底部信息栏后的整幅图像（${sideT} 像素宽）` : `去除底部信息栏后选取的边长 ${sideT} 像素${umT ? `（${umT} μm）` : ""}的正方形区域`;
+    const view = mpl ? `采用透视投影，方位角 ${P.azim}°、俯视角 ${P.elev}°，z 轴高度为图宽的 ${P.zscale} 倍` : `采用正交投影，俯视角 ${P.elev}°，z 轴满量程为图宽的 ${P.zscale} 倍`;
+    paras.push(`SEM 图像（共 ${n} 幅${pixT ? `，像素尺寸 ${pixT} nm` : ""}）的伪三维表面图使用 ${cite} 生成，分析区域为${roi}。`,
+      `伪三维表面图以像素灰度值作为 z 轴：先按 ${P.lo}%–${P.hi}% 百分位做线性对比度拉伸（γ = ${P.gamma}），重采样为 ${P.grid} 列网格并做高斯平滑（σ = ${P.sigma} 个网格单元），以${mpl ? "黑–紫–红–黄–白热度" : " ImageJ Fire "}色标着色，${view}。z 轴反映二次电子信号强度，并非样品的真实高度。`);
+  } else {
+    const roi = full ? `the whole image after removing the data bar (${sideT} px wide)` : `a square region ${sideT} px on each side${umT ? ` (${umT} μm)` : ""}, selected after removing the data bar`;
+    const view = mpl ? `rendered in perspective projection (azimuth ${P.azim}°, elevation ${P.elev}°, z extent ${P.zscale} × image width)` : `rendered in orthographic projection (elevation ${P.elev}°, full z range ${P.zscale} × image width)`;
+    paras.push(`Pseudo-3D surface plots of the SEM images (n = ${n}${pixT ? `, pixel size ${pixT} nm` : ""}) were generated with ${cite}. The analysed area was ${roi}.`,
+      `In the pseudo-3D surface plots, the gray level of each pixel was used as the z value. Images were linearly contrast-stretched between the ${P.lo}th and ${P.hi}th percentiles (γ = ${P.gamma}), resampled to a ${P.grid}-column grid, smoothed with a Gaussian filter (σ = ${P.sigma} grid units), color-coded with ${mpl ? "a black–purple–red–yellow–white thermal" : "the ImageJ Fire"} lookup table and ${view}. The z axis represents secondary-electron signal intensity, not the true height of the sample.`);
+  }
+  for (const hook of METHODS_HOOKS) { const p = hook(lang, items); if (p) paras.push(p); }
+  return paras.join("\n\n");
+}
+function genMethods() { $("mZh").value = methodsText("zh"); $("mEn").value = methodsText("en"); }
+TAB_REFRESH.methods = genMethods;
+$("mRegen").addEventListener("click", genMethods);
+for (const [btn, ta] of [["mCopyZh", "mZh"], ["mCopyEn", "mEn"]]) $(btn).addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($(ta).value); }
+  catch (e) { $(ta).select(); document.execCommand("copy"); }
+  status(t("m.copied"));
+});
+
+/* PRO:quant */
+/* PRO:zip */
+
+// ---------- 参数存档 ----------
+const COMPOSE_IDS = ["cCols", "cWidth", "cCustom", "cDpi", "cLetter", "cGap", "cFont"];
+function getSettings(withRoi = true) {
+  const o = { version: 3, style: curStyle, styles: { ij: { ...styleParams.ij }, mpl: { ...styleParams.mpl } } };
+  o.letter = $("letter").value; o.cbar = $("cbar").checked; o.margin = $("margin").checked;
+  o.scale = $("scale").value; o.excludeBar = $("excludeBar").checked;
+  const nm = parseFloat($("pix").value); o.pixNm = nm > 0 ? nm : null;
+  if (withRoi) { o.full = $("full").checked; o.roi = S.roi.s > 0 ? { ...S.roi } : null; }
+  o.compose = {};
+  for (const id of COMPOSE_IDS) o.compose[id] = $(id).value;
+  for (const h of SETTINGS_HOOKS) h.get(o);
+  return o;
+}
+function applySettings(o) {
+  if (!o || typeof o !== "object") return;
+  const num = v => typeof v === "number" && isFinite(v);
+  if (o.styles) {
+    for (const st of ["ij", "mpl"]) if (o.styles[st]) for (const id of PARAM_IDS) if (num(o.styles[st][id])) styleParams[st][id] = o.styles[st][id];
+  } else {
+    for (const id of PARAM_IDS) if (num(o[id])) styleParams.ij[id] = o[id];   // 旧版存档只有示意图风格
+  }
+  setStyle(o.style || curStyle);
+  if (typeof o.letter === "string") $("letter").value = o.letter;
+  for (const id of ["cbar", "margin", "excludeBar", "full"]) if (typeof o[id] === "boolean") $(id).checked = o[id];
+  if (o.scale && [...$("scale").options].some(op => op.value === String(o.scale))) $("scale").value = String(o.scale);
+  if (o.pixNm > 0) {
+    $("pix").value = o.pixNm;
+    if (S.gray) { S.pixUm = o.pixNm / 1000; setPixNote("pix.preset"); }
+  }
+  if (o.roi && o.roi.s > 0) S.roi = { x: +o.roi.x, y: +o.roi.y, s: +o.roi.s };
+  if (o.compose) for (const [id, v] of Object.entries(o.compose)) {
+    const el = COMPOSE_IDS.includes(id) && $(id); if (!el) continue;
+    if (el.tagName === "SELECT" && ![...el.options].some(op => op.value === String(v))) continue;
+    el.value = v;
+  }
+  document.querySelector("output[for=cFont]").textContent = $("cFont").value;
+  for (const h of SETTINGS_HOOKS) h.apply(o);
+  if (S.gray) { detectBar(); clampRoi(); syncRoiInputs(); drawSrc(); }
+  else if (S.roi.s > 0) { $("rx").value = S.roi.x; $("ry").value = S.roi.y; $("rs").value = S.roi.s; }
+  requestRender(false);
+}
+function remember() { store.set(LAST_KEY, getSettings()); }
+function refreshPresets(sel) {
+  const ps = store.get(PRESET_KEY) || {}, el = $("preset"), keep = sel || el.value;
+  el.innerHTML = "";
+  const names = Object.keys(ps);
+  if (!names.length) el.add(new Option(t("ps.empty"), ""));
+  for (const n of names) el.add(new Option(n, n));
+  if (keep && names.includes(keep)) el.value = keep;
+}
+$("presetSave").addEventListener("click", () => {
+  const name = (prompt(t("ps.ask"), $("preset").value || t("ps.def")) || "").trim();
+  if (!name) return;
+  const ps = store.get(PRESET_KEY) || {};
+  if (ps[name] && !confirm(t("ps.overwrite", { n: name }))) return;
+  ps[name] = getSettings($("presetRoi").checked);
+  if (store.set(PRESET_KEY, ps)) { refreshPresets(name); status(t("ps.saved", { n: name })); }
+  else alert(t("ps.noStore"));
+});
+$("presetApply").addEventListener("click", () => {
+  const name = $("preset").value, ps = store.get(PRESET_KEY) || {};
+  if (ps[name]) { applySettings(ps[name]); status(t("ps.applied", { n: name })); }
+});
+$("presetDel").addEventListener("click", () => {
+  const name = $("preset").value, ps = store.get(PRESET_KEY) || {};
+  if (!ps[name] || !confirm(t("ps.delAsk", { n: name }))) return;
+  delete ps[name]; store.set(PRESET_KEY, ps); refreshPresets(); status(t("ps.deleted", { n: name }));
+});
+$("exportJson").addEventListener("click", () => {
+  saveBlob(new Blob([JSON.stringify(getSettings($("presetRoi").checked), null, 2)], { type: "application/json" }), t("ps.fileName"));
+});
+$("importJson").addEventListener("click", () => $("importFile").click());
+$("importFile").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  try { applySettings(JSON.parse(await f.text())); status(t("ps.imported", { n: f.name })); }
+  catch (err) { alert(t("ps.bad", { m: err.message })); }
+});
+
+// ---------- 语言切换 ----------
+function applyLang() {
+  document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
+  document.title = t("title");
+  for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t(el.dataset.i18n);
+  for (const el of document.querySelectorAll("[data-i18n-ph]")) el.placeholder = t(el.dataset.i18nPh);
+  $("edition").textContent = t(EDITION === "pro" ? "ed.pro" : "ed.free");
+  $("langBtn").textContent = LANG === "zh" ? "English" : "中文";
+  $("thumbs").dataset.empty = t("list.empty");
+  $("foot").innerHTML = t("foot", { v: VERSION, repo: REPO_URL, url: TOOL_URL });
+  showPixNote(); refreshPresets(); renderThumbs();
+  if (S.gray) { $("fileInfo").textContent = fileInfoText(S); syncRoiInputs(); drawSrc(); }
+  refreshTabs();
+}
+$("langBtn").addEventListener("click", () => { LANG = LANG === "zh" ? "en" : "zh"; store.set(LANG_KEY, LANG); applyLang(); });
+$("lnkRepo").href = REPO_URL;
+$("lnkSite").href = $("lnkUp").href = SITE_URL;
+$("upPro").hidden = EDITION === "pro";
+
+applyLang();
+applySettings(store.get(LAST_KEY));   // 打开页面时恢复上次的参数
+
+// 通过本地服务器打开时，可用 ?src=a.tif,b.tif 直接加载（便于批量核对）；?example=1 直接载入示例图
+const qs = new URLSearchParams(location.search), q = qs.get("src");
+if (q) Promise.all(q.split(",").map(u => fetch(u).then(r => r.blob()).then(b => new File([b], u.split("/").pop()))))
+  .then(loadFiles).catch(() => {});
+else if (qs.get("example")) loadExample();
+</script>
+</body>
+</html>
