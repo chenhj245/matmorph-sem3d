@@ -41,7 +41,7 @@ location /tools/sem3d/ {
 ```js
 const VERSION = "1.0.0";
 const TOOL_URL = "https://matmorph.com/tools/sem3d/";   // 方法描述和页脚里的引用地址
-const REPO_URL = "https://github.com/matmorph/sem3d";   // 页头的 GitHub 链接
+const REPO_URL = "https://github.com/chenhj245/matmorph-sem3d";   // 页头的 GitHub 链接
 const SITE_URL = "https://matmorph.com/";               // 「定量分析」和「了解 MatMorph」链接
 ```
 

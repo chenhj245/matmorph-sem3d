@@ -8,7 +8,7 @@ version: "1.0.0"
 date-released: "2026-12-18"
 license: AGPL-3.0-only
 url: "https://matmorph.com/tools/sem3d/"
-repository-code: "https://github.com/matmorph/sem3d"
+repository-code: "https://github.com/chenhj245/matmorph-sem3d"
 keywords:
   - SEM
   - scanning electron microscopy
